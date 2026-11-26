@@ -1,0 +1,375 @@
+// CampusPulse AI — data model (Phase 1: schema only, no database provisioned locally)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  ADMIN
+  MAINTENANCE
+}
+
+enum IssueStatus {
+  REPORTED
+  UNDER_REVIEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  REJECTED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IssueCategory {
+  ELECTRICAL
+  PLUMBING
+  CLEANLINESS
+  FURNITURE
+  INFRASTRUCTURE
+  WIFI
+  OTHER
+}
+
+enum ImageKind {
+  REPORT
+  COMPLETION
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ItemCategory {
+  ELECTRONICS
+  ID
+  KEYS
+  WALLET
+  BAG
+  BOOK
+  CLOTHING
+  OTHER
+}
+
+enum ItemStatus {
+  LOST
+  FOUND
+  POTENTIAL_MATCH
+  CLAIM_REQUESTED
+  AWAITING_VERIFICATION
+  VERIFIED
+  RETURNED
+  CLOSED
+}
+
+enum MatchStatus {
+  SUGGESTED
+  CONFIRMED
+  REJECTED
+}
+
+enum ClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum NotificationType {
+  ISSUE_REPORTED
+  ISSUE_ASSIGNED
+  ISSUE_STATUS
+  ISSUE_RESOLVED
+  POTENTIAL_MATCH
+  CLAIM_SUBMITTED
+  CLAIM_DECIDED
+  ITEM_RETURNED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(STUDENT)
+  phone        String?
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  reportedIssues      Issue[]                 @relation("IssueReportedBy")
+  assignedIssues      Issue[]                 @relation("IssueAssignedTo")
+  issueImages         IssueImage[]
+  issueUpdates        IssueUpdate[]
+  assignmentsMade     MaintenanceAssignment[] @relation("AssignmentAssignedBy")
+  assignmentsReceived MaintenanceAssignment[] @relation("AssignmentStaff")
+  lostItems           LostItem[]
+  foundItems          FoundItem[]
+  claims              ItemClaim[]
+  verifiedClaims      ItemClaim[]             @relation("ClaimVerifiedBy")
+  recoveriesTo        ItemRecovery[]          @relation("RecoveryReturnedTo")
+  recoveriesConfirmed ItemRecovery[]          @relation("RecoveryConfirmedBy")
+  notifications       Notification[]
+  audits              AdminAuditLog[]
+
+  @@index([role])
+}
+
+model CampusLocation {
+  id        String   @id @default(cuid())
+  name      String
+  block     String
+  building  String?
+  floor     String?
+  room      String?
+  lat       Float? // admin-configured only; never invent real coordinates
+  lng       Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  issues     Issue[]
+  lostItems  LostItem[]  @relation("LostLastSeen")
+  foundItems FoundItem[] @relation("FoundLocation")
+
+  @@index([block, building])
+}
+
+model Issue {
+  id                   String        @id @default(cuid())
+  complaintId          String        @unique
+  title                String
+  description          String
+  category             IssueCategory
+  status               IssueStatus   @default(REPORTED)
+  priority             Priority      @default(MEDIUM)
+  aiDescription        String?
+  aiCategory           IssueCategory?
+  aiPriority           Priority?
+  aiReason             String?
+  safetyNote           String?
+  suggestedDepartment  String?
+  building             String
+  floorRoom            String?
+  lat                  Float?
+  lng                  Float?
+  locationId           String?
+  location             CampusLocation?   @relation(fields: [locationId], references: [id])
+  reportedById         String
+  reportedBy           User              @relation("IssueReportedBy", fields: [reportedById], references: [id])
+  assignedToId         String?
+  assignedTo           User?             @relation("IssueAssignedTo", fields: [assignedToId], references: [id])
+  resolvedAt           DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  images      IssueImage[]
+  updates     IssueUpdate[]
+  assignments MaintenanceAssignment[]
+
+  @@index([status, priority])
+  @@index([category])
+  @@index([reportedById])
+  @@index([locationId])
+}
+
+model IssueImage {
+  id           String    @id @default(cuid())
+  issueId      String
+  issue        Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  kind         ImageKind @default(REPORT)
+  url          String
+  mimeType     String
+  size         Int
+  uploadedById String
+  uploadedBy   User      @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime  @default(now())
+
+  @@index([issueId])
+}
+
+model IssueUpdate {
+  id        String      @id @default(cuid())
+  issueId   String
+  issue     Issue       @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  status    IssueStatus?
+  note      String
+  actorId   String
+  actor     User        @relation(fields: [actorId], references: [id])
+  createdAt DateTime    @default(now())
+
+  @@index([issueId])
+}
+
+model MaintenanceAssignment {
+  id           String           @id @default(cuid())
+  issueId      String
+  issue        Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  staffId      String
+  staff        User             @relation("AssignmentStaff", fields: [staffId], references: [id])
+  assignedById String
+  assignedBy   User             @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+  dueDate      DateTime?
+  status       AssignmentStatus @default(ASSIGNED)
+  workNotes    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([staffId, status])
+  @@index([issueId])
+}
+
+model LostItem {
+  id                 String        @id @default(cuid())
+  userId             String
+  user               User          @relation(fields: [userId], references: [id])
+  name               String
+  category           ItemCategory
+  description        String
+  color              String?
+  brand              String?
+  imageUrl           String?
+  lastSeenLocation   String
+  lastSeenLocationId String?
+  location           CampusLocation? @relation("LostLastSeen", fields: [lastSeenLocationId], references: [id])
+  dateLost           DateTime
+  approxTimeLost     String?
+  hiddenDetails      String? // private: never returned by public endpoints
+  contactPref        String?
+  status             ItemStatus    @default(LOST)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  matches    ItemMatch[]
+  claims     ItemClaim[]
+  recoveries ItemRecovery[]
+
+  @@index([status, category])
+  @@index([userId])
+}
+
+model FoundItem {
+  id                 String          @id @default(cuid())
+  userId             String
+  user               User            @relation(fields: [userId], references: [id])
+  name               String
+  category           ItemCategory
+  description        String
+  color              String?
+  brand              String?
+  imageUrl           String?
+  foundLocation      String
+  foundLocationId    String?
+  location           CampusLocation? @relation("FoundLocation", fields: [foundLocationId], references: [id])
+  dateFound          DateTime
+  approxTimeFound    String?
+  currentlyKeptAt    String
+  heldByFinder       Boolean         @default(true)
+  handedToOffice     Boolean         @default(false)
+  status             ItemStatus      @default(FOUND)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  matches    ItemMatch[]
+  claims     ItemClaim[]
+  recoveries ItemRecovery[]
+
+  @@index([status, category])
+  @@index([userId])
+}
+
+model ItemMatch {
+  id          String        @id @default(cuid())
+  lostItemId  String
+  lostItem    LostItem      @relation(fields: [lostItemId], references: [id], onDelete: Cascade)
+  foundItemId String
+  foundItem   FoundItem     @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+  score       Int // weighted 0-100, computed — never random
+  reasons     Json
+  status      MatchStatus   @default(SUGGESTED)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  claims ItemClaim[]
+
+  @@unique([lostItemId, foundItemId])
+  @@index([status, score])
+}
+
+model ItemClaim {
+  id                 String      @id @default(cuid())
+  lostItemId         String?
+  lostItem           LostItem?  @relation(fields: [lostItemId], references: [id])
+  foundItemId        String?
+  foundItem          FoundItem? @relation(fields: [foundItemId], references: [id])
+  matchId            String?
+  match              ItemMatch? @relation(fields: [matchId], references: [id])
+  claimantId         String
+  claimant           User        @relation(fields: [claimantId], references: [id])
+  identifyingAnswers Json // private, server-side verification only
+  status             ClaimStatus @default(PENDING)
+  verifiedById       String?
+  verifiedBy         User?       @relation("ClaimVerifiedBy", fields: [verifiedById], references: [id])
+  verifiedAt         DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  recoveries ItemRecovery[]
+
+  @@index([status])
+  @@index([claimantId])
+}
+
+model ItemRecovery {
+  id                String    @id @default(cuid())
+  lostItemId        String?
+  lostItem          LostItem? @relation(fields: [lostItemId], references: [id])
+  foundItemId       String?
+  foundItem         FoundItem? @relation(fields: [foundItemId], references: [id])
+  claimId           String?
+  claim             ItemClaim? @relation(fields: [claimId], references: [id])
+  returnedToUserId  String
+  returnedToUser    User      @relation("RecoveryReturnedTo", fields: [returnedToUserId], references: [id])
+  confirmedById     String
+  confirmedBy       User      @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
+  recoveredAt       DateTime  @default(now())
+  note              String?
+  createdAt         DateTime  @default(now())
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@index([userId, readAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}

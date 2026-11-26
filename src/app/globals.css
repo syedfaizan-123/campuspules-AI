@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-forest: #173d32;
+  --color-evergreen: #102c25;
+  --color-ivory: #f6f5f0;
+  --color-paper: #ffffff;
+  --color-sage: #dce8de;
+  --color-moss: #73877a;
+  --color-ink-soft: #4f635a;
+  --color-pulse: #e9a15b;
+  --color-sun: #f1d78b;
+  --color-alert: #c65b52;
+  --color-line: #e7e6df;
+
+  --color-rail: #f6f5f0;
+  --color-rail-muted: #a9bcae;
+  --color-rail-accent: #f1d78b;
+  --color-scrim: #102c25;
+}
+
+:root {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-forest: #f3f1e9;
+  --color-evergreen: #eceae1;
+  --color-ivory: #0a1f18;
+  --color-paper: #122d24;
+  --color-sage: #2b4e40;
+  --color-moss: #a6bcae;
+  --color-ink-soft: #c2d0c5;
+  --color-pulse: #f0a960;
+  --color-sun: #f1d78b;
+  --color-alert: #e58a7f;
+  --color-line: #305044;
+
+  --color-rail: #173d32;
+  --color-rail-muted: #4f635a;
+  --color-rail-accent: #8a5a22;
+  --color-scrim: #06150f;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-ivory);
+  color: var(--color-forest);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-pulse);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-sage);
+  color: var(--color-evergreen);
+}
+
+.campus-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 61, 50, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 61, 50, 0.055) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+[data-theme="dark"] .campus-grid {
+  background-image:
+    linear-gradient(to right, rgba(243, 241, 233, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(243, 241, 233, 0.06) 1px, transparent 1px);
+}
+
+.live-dot {
+  animation: live-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(233, 161, 91, 0.45);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 5px rgba(233, 161, 91, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
