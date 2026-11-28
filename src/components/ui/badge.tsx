@@ -33,8 +33,10 @@ export function priorityTone(priority: string): Tone {
 
 export function statusTone(status: string): Tone {
   if (status === "RESOLVED" || status === "RETURNED" || status === "VERIFIED") return "success";
-  if (status === "IN_PROGRESS" || status === "ASSIGNED") return "info";
-  if (status === "POTENTIAL_MATCH") return "warning";
+  if (status === "UNDER_REVIEW" || status === "ON_HOLD" || status === "POTENTIAL_MATCH") {
+    return "warning";
+  }
+  if (status === "APPROVED" || status === "ASSIGNED" || status === "IN_PROGRESS") return "info";
   if (status === "REJECTED") return "critical";
   return "neutral";
 }

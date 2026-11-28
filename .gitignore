@@ -24,6 +24,10 @@
 .DS_Store
 *.pem
 
+# local database + uploaded issue photos
+/.pgdata/
+/uploads/
+
 # debug
 npm-debug.log*
 yarn-debug.log*

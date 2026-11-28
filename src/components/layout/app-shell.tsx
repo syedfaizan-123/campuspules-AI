@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
+  Bell,
+  CirclePlus,
   Compass,
   GraduationCap,
   LayoutDashboard,
@@ -12,7 +14,6 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Search,
   ShieldCheck,
   UserRound,
   Wrench,
@@ -22,54 +23,59 @@ import {
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { demoLoginAction, logoutAction } from "@/app/actions/auth";
-import type { Role } from "@/lib/demo-data";
-
-const demoIdByRole: Record<Role, string> = {
-  STUDENT: "demo-student-01",
-  ADMIN: "demo-admin-01",
-  MAINTENANCE: "demo-staff-01",
-};
+import type { Role } from "@/lib/domain";
 
 const demoRoles = [
-  { id: "demo-student-01", label: "Student", icon: GraduationCap },
-  { id: "demo-admin-01", label: "Administrator", icon: ShieldCheck },
-  { id: "demo-staff-01", label: "Maintenance", icon: Wrench },
+  { role: "STUDENT" as const, label: "Student", icon: GraduationCap },
+  { role: "ADMIN" as const, label: "Administrator", icon: ShieldCheck },
+  { role: "MAINTENANCE" as const, label: "Maintenance", icon: Wrench },
 ];
 
 const pageTitles: Record<string, string> = {
-  "/student": "Student overview",
-  "/admin": "Operations overview",
+  "/student": "My reports",
+  "/admin": "Issue queue",
   "/staff": "Work queue",
   "/dashboard": "Workspace",
   "/profile": "My profile",
   "/map": "Campus map",
   "/lost-found": "Lost & found",
   "/report": "Report an issue",
+  "/notifications": "Notifications",
 };
+
+function pageTitle(pathname: string) {
+  if (pathname.startsWith("/issues/")) return "Issue detail";
+  return pageTitles[pathname] ?? "CampusPulse AI";
+}
 
 const navByRole: Record<Role, { href: string; label: string; icon: typeof Compass }[]> = {
   STUDENT: [
-    { href: "/student", label: "Overview", icon: LayoutDashboard },
-    { href: "/report", label: "Report an issue", icon: Search },
+    { href: "/student", label: "My reports", icon: LayoutDashboard },
+    { href: "/report", label: "Report an issue", icon: CirclePlus },
+    { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
     { href: "/lost-found", label: "Lost & found", icon: Compass },
   ],
   ADMIN: [
-    { href: "/admin", label: "Overview", icon: LayoutDashboard },
+    { href: "/admin", label: "Issue queue", icon: LayoutDashboard },
+    { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
     { href: "/lost-found", label: "Lost & found", icon: Compass },
   ],
   MAINTENANCE: [
     { href: "/staff", label: "Work queue", icon: LayoutDashboard },
+    { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
   ],
 };
 
 export function AppShell({
   user,
+  unreadCount = 0,
   children,
 }: {
-  user: { name: string; email: string; role: Role };
+  user: { name: string; email: string; role: Role; departmentName?: string | null };
+  unreadCount?: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -161,10 +167,10 @@ export function AppShell({
           ) : null}
           {demoRoles.map((role) => {
             const Icon = role.icon;
-            const active = role.id === demoIdByRole[user.role];
+            const active = role.role === user.role;
             return (
-              <form key={role.id} action={demoLoginAction}>
-                <input type="hidden" name="userId" value={role.id} />
+              <form key={role.role} action={demoLoginAction}>
+                <input type="hidden" name="role" value={role.role} />
                 <button
                   type="submit"
                   aria-label={mini ? `Sign in as ${role.label}` : undefined}
@@ -254,20 +260,31 @@ export function AppShell({
           </button>
           <div className="min-w-0 flex-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-moss">
-              Workspace <span className="px-1 text-line">/</span>{" "}
-              {pageTitles[pathname] ?? "CampusPulse AI"}
+              Workspace <span className="px-1 text-line">/</span> {pageTitle(pathname)}
             </p>
-            <p className="truncate text-sm font-semibold text-forest">
-              {pageTitles[pathname] ?? "CampusPulse AI"}
-            </p>
+            <p className="truncate text-sm font-semibold text-forest">{pageTitle(pathname)}</p>
           </div>
           <ThemeToggle />
           <span className="hidden items-center gap-2 rounded-full border border-line bg-paper px-3 py-1 sm:inline-flex">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-pulse" aria-hidden />
             <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
-              Demo data
+              Live database
             </span>
           </span>
+          <Link
+            href="/notifications"
+            aria-label={
+              unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"
+            }
+            className="relative flex h-11 w-11 items-center justify-center rounded-[4px] text-moss transition-colors duration-150 hover:bg-sage/50 hover:text-forest"
+          >
+            <Bell className="h-5 w-5" aria-hidden />
+            {unreadCount > 0 ? (
+              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-pulse px-1 font-mono text-[9px] font-bold text-evergreen">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            ) : null}
+          </Link>
           <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-sage/50 font-mono text-[11px] font-semibold text-forest">
             {initials}
           </span>

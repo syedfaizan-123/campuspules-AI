@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    serverActions: {
+      // Report photos: up to 4 files, 5 MB each, validated again on the server.
+      bodySizeLimit: "24mb",
+    },
+  },
 };
 
 export default nextConfig;

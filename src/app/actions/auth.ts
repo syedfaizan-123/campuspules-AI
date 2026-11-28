@@ -3,12 +3,14 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { demoUsers } from "@/lib/demo-data";
-import { clearSession, createSession, verifyDemoCredentials } from "@/lib/session";
+import { demoAccounts } from "@/lib/demo-accounts";
+import { verifyPassword } from "@/lib/password";
+import { prisma } from "@/lib/prisma";
+import { clearSession, createSession } from "@/lib/session";
 
 const credentials = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().trim().toLowerCase().email(),
+  password: z.string().min(1).max(200),
 });
 
 export type LoginState = { error?: string };
@@ -20,17 +22,34 @@ export async function loginAction(_state: LoginState, formData: FormData): Promi
   });
   if (!parsed.success) return { error: "Enter a valid email and password." };
 
-  const user = verifyDemoCredentials(parsed.data.email, parsed.data.password);
-  if (!user) return { error: "Invalid demo credentials. Use a demo account below." };
+  const user = await prisma.user.findUnique({
+    where: { email: parsed.data.email },
+    select: { id: true, isActive: true, passwordHash: true },
+  });
+
+  if (!user || !user.isActive || !verifyPassword(parsed.data.password, user.passwordHash)) {
+    return { error: "Email or password is incorrect." };
+  }
 
   await createSession(user.id);
   redirect("/dashboard");
 }
 
 export async function demoLoginAction(formData: FormData) {
-  const id = String(formData.get("userId") ?? "");
-  const user = demoUsers.find((candidate) => candidate.id === id);
-  if (!user) redirect("/login?error=invalid-demo");
+  const email = String(formData.get("email") ?? "");
+  const role = String(formData.get("role") ?? "");
+  // Email selects a specific demo account; role keeps the sidebar switch working.
+  // Only allowlisted demo emails are accepted — never an arbitrary address.
+  const account = email
+    ? demoAccounts.find((candidate) => candidate.email === email)
+    : demoAccounts.find((candidate) => candidate.role === role);
+  if (!account) redirect("/login?error=demo-unavailable");
+
+  const user = await prisma.user.findUnique({
+    where: { email: account.email },
+    select: { id: true, isActive: true },
+  });
+  if (!user || !user.isActive) redirect("/login?error=demo-unavailable");
 
   await createSession(user.id);
   redirect("/dashboard");

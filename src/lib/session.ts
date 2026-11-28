@@ -1,14 +1,25 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { DEMO_PASSWORD, demoUsers, type DemoUser, type Role } from "@/lib/demo-data";
+import type { Role } from "@/lib/domain";
+import { prisma } from "@/lib/prisma";
 
 const COOKIE = "campuspulse_session";
 // shortcut: dev-only fallback secret; set SESSION_SECRET in any deployed environment.
 const SECRET = process.env.SESSION_SECRET ?? "campuspulse-demo-secret-change-me";
+
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  departmentId: string | null;
+  departmentName: string | null;
+};
 
 function sign(value: string) {
   const payload = Buffer.from(value).toString("base64url");
@@ -43,12 +54,37 @@ export async function clearSession() {
   store.delete(COOKIE);
 }
 
-export async function getSession(): Promise<DemoUser | null> {
+// Role and account state come from the database on every request; the cookie
+// only carries a signed user id.
+export const getSession = cache(async (): Promise<SessionUser | null> => {
   const store = await cookies();
   const userId = read(store.get(COOKIE)?.value);
-  // Role is looked up server-side from the signed user id; never trust a role in the cookie.
-  return demoUsers.find((user) => user.id === userId) ?? null;
-}
+  if (!userId) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+      departmentId: true,
+      department: { select: { name: true } },
+    },
+  });
+
+  if (!user || !user.isActive) return null;
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role as Role,
+    departmentId: user.departmentId,
+    departmentName: user.department?.name ?? null,
+  };
+});
 
 export async function requireUser() {
   const user = await getSession();
@@ -62,11 +98,8 @@ export async function requireRole(role: Role) {
   return user;
 }
 
-export function verifyDemoCredentials(email: string, password: string) {
-  const user = demoUsers.find((candidate) => candidate.email === email.trim().toLowerCase());
-  if (!user) return null;
-  const a = Buffer.from(password);
-  const b = Buffer.from(DEMO_PASSWORD);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+export async function requireAnyRole(roles: Role[]) {
+  const user = await requireUser();
+  if (!roles.includes(user.role)) redirect("/dashboard");
   return user;
 }

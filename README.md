@@ -2,44 +2,47 @@
 
 **One campus. One platform. Smarter solutions.**
 
-CampusPulse AI is a smart campus operations and student assistance product. This repository contains the **Phase 1 snapshot**: a production-shaped Next.js foundation, a distinctive “Organic Digital Campus” design system, signed demo authentication, role-based dashboards, and honest interactive previews of the map, lost & found, and issue-reporting surfaces.
-
-> **Phase 1 is a demo, not a deployed service.** It uses clearly labeled sample data from `src/lib/demo-data.ts`. No database is connected, nothing is submitted, and no uploaded image is stored.
+CampusPulse AI is a Next.js campus operations app with a distinctive Forest/Ivory editorial design system. Phase 2 turns the Phase 1 foundation into a real, database-backed issue-management workflow: students report and track issues, campus operations reviews and assigns them, and maintenance staff works them to closure.
 
 ---
 
-## What works in Phase 1
+## What works now
 
-- **Organic Digital Campus design system** — warm ivory canvas, deep forest chrome, Swiss grid, hairline rules, restricted radii, and pulse-orange used only for attention. See `design-system/campuspulse-ai/MASTER.md`.
-- **Editorial login** with email/password or one-click demo role buttons.
-- **Signed, HttpOnly session cookie** with an HMAC signature; the role is resolved server-side from the signed user id, never from a client-supplied role.
-- **Server-side route guards** for the three role dashboards.
-- **Role-switcher and sign out** in the app shell, with mobile navigation and a collapsible desktop sidebar.
-- **Student workspace** with issue overview, quick actions, map/lost-found entry points, and activity feed.
-- **Administrator workspace** with a priority board, operations snapshot, evidence block, and issue table with working search/status filters.
-- **Maintenance workspace** with a work queue, searchable/filterable task cards, and expandable detail rows.
-- **Campus map preview** with building labels, 44px markers, priority colors, search, status filters, and selected-report details.
-- **Lost & found workspace** with Lost / Found / Matches tabs, category + text filters, evidence-based match explanations, and a local-only image board.
-- **Five-step report preview** with photo selection, description, category, location, suggestion review, and inline validation.
-- **Profile page** and role-aware navigation.
-- **Night theme** toggle in the header and on `/login`. Day theme remains the default.
-- Reduced-motion support, visible focus states, large touch targets, and responsive layouts from 375px upward.
+- **Student reporting** — validated title, description, category, building, area, floor, room and landmark, plus up to four photos (JPG/PNG/WebP, 5 MB each).
+- **Real issue records** — monthly `CP-YYMM-NNN` complaint IDs allocated inside the create transaction; images stored under `uploads/` and served only through an authenticated route.
+- **Automated triage abstraction** — `src/lib/ai/analyze-issue.ts` returns a clearly labelled rule-based fallback (`mode: "rules"`) when no AI provider is configured. It never claims to be AI. Suggestions are stored separately from the admin's final decision.
+- **Status lifecycle** — `REPORTED → UNDER_REVIEW → APPROVED → ASSIGNED → IN_PROGRESS → ON_HOLD | RESOLVED`, plus `REJECTED`. Transitions are validated server-side and written to a timeline with actor, timestamp, from/to status and notes.
+- **Student tracking** — own issues only, with search, status/priority/category/building filters, photo gallery, status stepper, department/assignee, public timeline and resolution details.
+- **Admin operations** — real dashboard metrics, all/new/in-review/high-priority/to-assign/assigned/active/resolved views, search and filters, category/priority/department editing, internal notes, approve/reject with reason, and department + staff assignment.
+- **Staff portal** — only assigned tasks; accept/start, work notes, hold with reason, resume, resolve with a mandatory fix note and optional completion photos.
+- **Notifications** — in-app inbox with unread badge, mark-one and mark-all-read, and notifications for submission, approval, rejection, assignment, progress, hold and resolution. Admins are notified of new reports; new assignees are notified of assignments.
+- **Role-scoped detail page** — one reusable `/issues/[id]` view with role-specific actions. Students cannot see other students' reports or internal notes; staff cannot see unrelated assignments.
+- **Live campus map** — schematic building map fed by real issues, with role-scoped markers, search, filters and links to the underlying reports.
+- **Night theme**, responsive layout from 375px, visible focus states, 44px touch targets and `prefers-reduced-motion` support carried over from Phase 1.
+
+The Lost & Found surfaces remain Phase 1 previews. They are not part of the Phase 2 workflow.
 
 ---
 
 ## Quick start
 
-Requirements: Node.js 20+ and npm 10+.
+Requirements: Node.js 20+, npm 10+, and PostgreSQL. On a machine without a local PostgreSQL install, the repo includes embedded PostgreSQL for development.
 
 ```bash
 git clone https://github.com/syedfaizan-123/campuspules-AI.git
-cd campuspules-AI
+cd campuspules-AI/campuspulse-ai
 npm install
-cp .env.example .env.local
+cp .env.example .env
+
+# Terminal 1 — start the embedded database on port 55432
+npm run db
+
+# Terminal 2 — migrate, seed and run the app
+npm run db:setup
 npm run dev
 ```
 
-Open <http://localhost:3000>. You will be redirected to `/dashboard`, then to your role's home page after sign-in.
+Open <http://localhost:3000>. `npm run db:reset` recreates the schema and reseeds demo data. Production uses a standard `DATABASE_URL` and does not need `npm run db`.
 
 ### Demo accounts
 
@@ -48,22 +51,21 @@ Open <http://localhost:3000>. You will be redirected to `/dashboard`, then to yo
 | Student | `student@campuspulse.demo` | `Campus@2026` |
 | Administrator | `admin@campuspulse.demo` | `Campus@2026` |
 | Maintenance | `staff@campuspulse.demo` | `Campus@2026` |
+| Plumbing staff | `plumbing@campuspulse.demo` | `Campus@2026` |
 
-You can also use the **one-click demo role** buttons on `/login` or in the sidebar.
+One-click demo role buttons are available on `/login` and in the sidebar. They sign in real database users.
 
 ### Environment
 
-`.env.example` contains the only two variables used in Phase 1:
-
 ```env
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/campuspulse?schema=public"
+DATABASE_URL="postgresql://postgres:postgres@localhost:55432/campuspulse?schema=public"
 SESSION_SECRET="replace-with-a-long-random-string"
+AI_PROVIDER="none"
 ```
 
-- `SESSION_SECRET` should be set to a long random value in any deployed environment. A dev-only fallback exists so the demo runs without setup.
-- `DATABASE_URL` is not read by Phase 1 screens. It is present for the Prisma schema and Phase 2.
-
-Never commit `.env.local` or any real credential.
+- `SESSION_SECRET` must be a long random value in deployment; a dev-only fallback exists for local use.
+- `AI_PROVIDER="none"` selects the explicit rule-based fallback. No external AI calls are made.
+- Never commit `.env`, `.pgdata/` or `uploads/`; all are gitignored.
 
 ---
 
@@ -73,111 +75,75 @@ Never commit `.env.local` or any real credential.
 | --- | --- | --- |
 | `/` | Any | Redirects to `/dashboard` |
 | `/login` | Public | Email/password or demo role sign-in |
-| `/dashboard` | Signed in | Redirects by role to `/student`, `/admin`, or `/staff` |
-| `/student` | `STUDENT` | Student overview |
-| `/admin` | `ADMIN` | Campus operations overview |
-| `/staff` | `MAINTENANCE` | Maintenance work queue |
-| `/profile` | Signed in | Profile and access summary |
-| `/map` | Signed in | Interactive campus map preview |
-| `/lost-found` | Signed in | Lost/found browser and local image board |
-| `/report` | Signed in | Five-step report flow preview |
+| `/dashboard` | Signed in | Redirects by role |
+| `/student` | `STUDENT` | Own reports, search and filters |
+| `/report` | `STUDENT` | Live report form with photo upload |
+| `/issues/[id]` | Authorized | Shared detail page with role-specific actions |
+| `/admin` | `ADMIN` | Issue operations center and real metrics |
+| `/staff` | `MAINTENANCE` | Assigned work queue |
+| `/notifications` | Signed in | In-app notification inbox |
+| `/map` | Signed in | Live issue map, scoped by role |
+| `/profile` | Signed in | Database-backed account summary |
+| `/lost-found` | Signed in | Phase 1 preview |
+| `/api/issues/[id]/images/[imageId]` | Authorized | Authenticated image serving |
 
-Navigation items differ by role; server guards protect the three role dashboards.
-
----
-
-## Theme
-
-The day theme is the original Forest/Ivory palette. The night theme swaps semantic CSS tokens on `[data-theme="dark"]`:
-
-- dark canvas and elevated surfaces
-- chalk-light rail/hero panels so navigation and marketing copy stay legible
-- dedicated `--color-rail*` tokens for text on inverted surfaces
-
-The toggle lives in the app header and on `/login`. The choice is saved under `localStorage.campuspulse-theme` and applied before paint to avoid a flash. This is a client-side preference only; there is no server-side theme cookie yet.
+Role dashboards are guarded server-side. Server actions re-check authentication and authorization on every mutation.
 
 ---
 
-## Project structure
+## Database
 
-```text
-campuspulse-ai/
-├── design-system/campuspulse-ai/   Design-system master, tokens, and brand overrides
-├── prisma/schema.prisma            Full normalized Phase 2 data model (not yet connected)
-├── public/campuspulse-mark.svg     Brand mark
-├── src/app/
-│   ├── (auth)/login                Editorial login and demo role login
-│   ├── (app)                       Protected shell and workspace pages
-│   ├── actions/auth.ts             Login, demo login, and logout server actions
-│   ├── globals.css                 Design tokens, night theme, shared utilities
-│   └── layout.tsx                  Root layout and pre-paint theme script
-├── src/components/
-│   ├── auth                        Login form
-│   ├── dashboard                   Pulse strip, map, tiles, tables, match evidence, report flow
-│   ├── layout                      Responsive app shell, sidebar, and topbar
-│   └── ui                          Button, badge, empty state, progress bar primitives
-├── src/lib/
-│   ├── demo-data.ts                Clearly labeled Phase 1 sample data
-│   └── session.ts                  Signed session, role guards, credential verification
-├── .env.example                    Environment template
-└── README.md
-```
+`prisma/schema.prisma` is the source of truth. Phase 2 added departments, location fields, assignment details, resolution/rejection fields, status history with `fromStatus`/`isInternal`, new notification types and query indexes while preserving existing data and Phase 1 models.
+
+Key models: `User`, `Department`, `Issue`, `IssueImage`, `IssueUpdate`, `MaintenanceAssignment`, `Notification`, `Location`, `LostItem`, `Claim`.
+
+The migration lives in `prisma/migrations/20261128141647_phase2_issue_management/`. The seed is idempotent for departments, locations and users, and skips issues when any already exist.
 
 ---
 
-## Design rules
+## AI: implemented vs deferred
 
-- Lucide icons only; no emoji icons.
-- Hairline rules and restrained radii; no glassmorphism or heavy card shadows.
-- No rainbow or purple gradients; orange is reserved for attention.
-- Editorial type scale: 48px page titles, 24px section titles, 16px list/card titles.
-- Minimum 44px touch targets for interactive controls.
-- No horizontal overflow at 375px, 701px, 1024px, or desktop widths.
-- Motion respects `prefers-reduced-motion`.
+**Implemented:** a service abstraction with a deterministic fallback that records suggested category, priority, summary, improved title, suggested department and safety note, each explicitly marked `mode: "rules"` with the reason no provider is configured. Reporting does not depend on AI being available.
 
-The generated palette from the UI/UX skill work is overridden by the user-authoritative brand palette. The applied tokens live in `src/app/globals.css`; `tokens.css` in the design-system folder is reference-only.
+**Deferred:** real text/vision model integration. `AI_PROVIDER` and the service boundary are ready; adding a provider does not require rewriting the report form or workflow actions.
+
+---
+
+## Security
+
+- Signed, HttpOnly session cookie; role and active state are read from the database on every request.
+- Client-supplied roles are never trusted; all server actions call the same role guards.
+- Student, staff and admin queries are scoped by reporter/assignee/role before data leaves the server.
+- Internal notes are filtered out for non-admins server-side.
+- Uploads are validated by magic bytes, size and count; paths are constrained to the uploads directory and served through an authenticated route.
+- Status transitions and assignment rules are validated inside transactions; invalid transitions are rejected.
 
 ---
 
 ## Verification
 
 ```bash
+npx tsc --noEmit
 npm run lint
 npm run build
-npx prisma validate   # requires DATABASE_URL in .env.local
+npx prisma validate
 npx prisma generate
 ```
 
-`npm run build` uses Turbopack and currently generates all 14 static/dynamic pages successfully.
+Browser checks covered report creation with photo, review → approve → assign → start → hold → resume → resolve with completion photo, student tracking, notifications and mark-all-read, cross-student and cross-staff access denial, short-note validation, authenticated image serving, and 375px geometry.
 
 ---
 
-## Phase 1 limits — intentional
+## Known limits
 
-- No database is provisioned. Every screen reads `src/lib/demo-data.ts`; Prisma is schema-ready for Phase 2 migrations and seed.
-- Authentication is a demo-only signed cookie with one shared demo password. Replace it with production auth before deployment.
-- The dev fallback session secret is not production-safe. Set `SESSION_SECRET`.
-- Map markers, matches, filtering, selection, and the report flow work as previews, but no ticket, claim, image, or status change is stored.
-- Report photo selection and Lost & Found image uploads are browser-local previews only.
-- Item photos are clearly marked `Photo pending` unless a local preview is attached in the image board.
-- Heatmaps, recurrence trends, live AI classification, and notifications require accumulated real data and arrive with the live service.
-- The night theme is client-side only. Older browsers without `color-mix()` may see light-value alpha fallbacks on some translucent surfaces.
-- Dependency audit currently reports advisories in transitive Next/Prisma packages; major upgrades are deferred until Phase 2 planning.
-
----
-
-## Phase 2 roadmap
-
-1. Connect Prisma to PostgreSQL with migrations and seed data.
-2. Replace demo auth with production authentication.
-3. Implement real issue reporting, image upload, complaint IDs, and status timelines.
-4. Add admin assignment and staff work updates.
-5. Add evidence-based lost & found matching with real ownership privacy rules and claim workflows.
-6. Add heatmaps, recurrence trends, notifications, and live classification only after real data exists.
-7. Promote the theme preference to a server-side cookie if cross-device consistency is required.
+- Lost & Found and its matching preview are still Phase 1 demo surfaces.
+- The local database uses embedded PostgreSQL in the foreground; production should use a managed PostgreSQL instance.
+- Notification delivery is in-app only; there is no email or push channel.
+- The dev session secret fallback and shared demo password are not production auth.
+- Heatmaps, recurrence trends and live AI classification remain deferred until a real provider and more accumulated data exist.
 
 ---
 
 ## Status
 
-Phase 1 foundation and UI are complete and verified. Live workflows are intentionally not implemented.
+Phase 2 issue management is complete and verified. Phase 3 has not been started.

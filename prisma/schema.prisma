@@ -1,4 +1,5 @@
-// CampusPulse AI — data model (Phase 1: schema only, no database provisioned locally)
+// CampusPulse AI — Phase 2 data model.
+// Local development runs an embedded PostgreSQL (see scripts/db.mjs).
 generator client {
   provider = "prisma-client-js"
 }
@@ -17,8 +18,10 @@ enum Role {
 enum IssueStatus {
   REPORTED
   UNDER_REVIEW
+  APPROVED
   ASSIGNED
   IN_PROGRESS
+  ON_HOLD
   RESOLVED
   REJECTED
 }
@@ -89,11 +92,26 @@ enum NotificationType {
   ISSUE_REPORTED
   ISSUE_ASSIGNED
   ISSUE_STATUS
+  ISSUE_APPROVED
+  ISSUE_REJECTED
   ISSUE_RESOLVED
+  ISSUE_COMMENT
   POTENTIAL_MATCH
   CLAIM_SUBMITTED
   CLAIM_DECIDED
   ITEM_RETURNED
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  email     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users  User[]
+  issues Issue[]
 }
 
 model User {
@@ -105,6 +123,8 @@ model User {
   phone        String?
   avatarUrl    String?
   isActive     Boolean  @default(true)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -124,6 +144,7 @@ model User {
   audits              AdminAuditLog[]
 
   @@index([role])
+  @@index([departmentId])
 }
 
 model CampusLocation {
@@ -143,35 +164,45 @@ model CampusLocation {
   foundItems FoundItem[] @relation("FoundLocation")
 
   @@index([block, building])
+  @@index([building])
 }
 
 model Issue {
-  id                   String        @id @default(cuid())
-  complaintId          String        @unique
-  title                String
-  description          String
-  category             IssueCategory
-  status               IssueStatus   @default(REPORTED)
-  priority             Priority      @default(MEDIUM)
-  aiDescription        String?
-  aiCategory           IssueCategory?
-  aiPriority           Priority?
-  aiReason             String?
-  safetyNote           String?
-  suggestedDepartment  String?
-  building             String
-  floorRoom            String?
-  lat                  Float?
-  lng                  Float?
-  locationId           String?
-  location             CampusLocation?   @relation(fields: [locationId], references: [id])
-  reportedById         String
-  reportedBy           User              @relation("IssueReportedBy", fields: [reportedById], references: [id])
-  assignedToId         String?
-  assignedTo           User?             @relation("IssueAssignedTo", fields: [assignedToId], references: [id])
-  resolvedAt           DateTime?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
+  id                  String        @id @default(cuid())
+  complaintId         String        @unique
+  title               String
+  description         String
+  category            IssueCategory
+  status              IssueStatus   @default(REPORTED)
+  priority            Priority      @default(MEDIUM)
+  aiDescription       String?
+  aiCategory          IssueCategory?
+  aiPriority          Priority?
+  aiReason            String?
+  aiMode              String? // "rules" until a real provider is configured
+  safetyNote          String?
+  suggestedDepartment String?
+  building            String
+  area                String?
+  floor               String?
+  room                String?
+  floorRoom           String? // legacy Phase 1 field; kept so existing data is never dropped
+  landmark            String?
+  lat                 Float?
+  lng                 Float?
+  locationId          String?
+  location            CampusLocation?   @relation(fields: [locationId], references: [id])
+  reportedById        String
+  reportedBy          User              @relation("IssueReportedBy", fields: [reportedById], references: [id])
+  departmentId        String?
+  department          Department?       @relation(fields: [departmentId], references: [id])
+  assignedToId        String?
+  assignedTo          User?             @relation("IssueAssignedTo", fields: [assignedToId], references: [id])
+  resolutionNote      String?
+  rejectionReason     String?
+  resolvedAt          DateTime?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   images      IssueImage[]
   updates     IssueUpdate[]
@@ -181,6 +212,9 @@ model Issue {
   @@index([category])
   @@index([reportedById])
   @@index([locationId])
+  @@index([departmentId, status])
+  @@index([building])
+  @@index([createdAt])
 }
 
 model IssueImage {
@@ -188,7 +222,7 @@ model IssueImage {
   issueId      String
   issue        Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
   kind         ImageKind @default(REPORT)
-  url          String
+  url          String // storage key relative to the uploads directory
   mimeType     String
   size         Int
   uploadedById String
@@ -199,16 +233,18 @@ model IssueImage {
 }
 
 model IssueUpdate {
-  id        String      @id @default(cuid())
-  issueId   String
-  issue     Issue       @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  status    IssueStatus?
-  note      String
-  actorId   String
-  actor     User        @relation(fields: [actorId], references: [id])
-  createdAt DateTime    @default(now())
+  id         String       @id @default(cuid())
+  issueId    String
+  issue      Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  fromStatus IssueStatus?
+  status     IssueStatus?
+  note       String
+  isInternal Boolean      @default(false)
+  actorId    String
+  actor      User         @relation(fields: [actorId], references: [id])
+  createdAt  DateTime     @default(now())
 
-  @@index([issueId])
+  @@index([issueId, createdAt])
 }
 
 model MaintenanceAssignment {
@@ -222,11 +258,12 @@ model MaintenanceAssignment {
   dueDate      DateTime?
   status       AssignmentStatus @default(ASSIGNED)
   workNotes    String?
+  completedAt  DateTime?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
   @@index([staffId, status])
-  @@index([issueId])
+  @@index([issueId, status])
 }
 
 model LostItem {
@@ -359,6 +396,7 @@ model Notification {
   createdAt DateTime         @default(now())
 
   @@index([userId, readAt])
+  @@index([userId, createdAt])
 }
 
 model AdminAuditLog {

@@ -4,7 +4,7 @@ import { demoLoginAction } from "@/app/actions/auth";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LoginForm } from "@/components/auth/login-form";
-import { demoUsers } from "@/lib/demo-data";
+import { demoAccounts } from "@/lib/demo-accounts";
 
 const roleIcons = {
   STUDENT: GraduationCap,
@@ -79,16 +79,16 @@ export default function LoginPage() {
 
           <div className="my-7 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.12em] text-moss">
             <span className="h-px flex-1 bg-line" />
-            or continue with a demo role
+            or continue with a demo account
             <span className="h-px flex-1 bg-line" />
           </div>
 
           <div className="space-y-2">
-            {demoUsers.map((user) => {
+            {demoAccounts.map((user) => {
               const Icon = roleIcons[user.role];
               return (
-                <form key={user.id} action={demoLoginAction}>
-                  <input type="hidden" name="userId" value={user.id} />
+                <form key={user.email} action={demoLoginAction}>
+                  <input type="hidden" name="email" value={user.email} />
                   <button
                     type="submit"
                     className="flex w-full cursor-pointer items-center justify-between rounded-[4px] border border-line bg-paper px-3.5 py-3 text-left transition-colors duration-150 hover:border-forest hover:bg-sage/30"
@@ -109,7 +109,7 @@ export default function LoginPage() {
             })}
           </div>
           <p className="mt-6 text-center font-mono text-[10px] uppercase tracking-[0.08em] text-moss">
-            Phase 1 demo accounts · No personal data is stored.
+            Demo accounts · Password Campus@2026
           </p>
         </div>
       </section>

@@ -1,105 +1,143 @@
-import { ArrowUpRight, Camera, Compass, MapPinned, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Bell, CirclePlus, ClipboardList, MapPinned } from "lucide-react";
 
-import { ActivityFeed } from "@/components/dashboard/activity-feed";
-import { CampusMap } from "@/components/dashboard/campus-map";
-import { IssueTable } from "@/components/dashboard/issue-table";
-import { ItemList } from "@/components/dashboard/item-list";
-import { MatchCard } from "@/components/dashboard/match-card";
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { PulseStrip } from "@/components/dashboard/pulse-strip";
 import { SectionHeading } from "@/components/dashboard/section-heading";
-import { Badge } from "@/components/ui/badge";
-import { demoActivity, demoIssues, demoLostItems, demoMatches } from "@/lib/demo-data";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IssueCard } from "@/components/issues/issue-card";
+import { IssueFilters } from "@/components/issues/issue-filters";
+import { ViewTabs } from "@/components/issues/view-tabs";
+import { getBuildings, getIssueCount, getIssues, getStudentStats, type IssueQuery } from "@/lib/issues";
 import { requireRole } from "@/lib/session";
 
-const actions = [
-  { href: "/report", icon: Camera, label: "Report an issue", note: "Photo, location, review — under a minute" },
-  { href: "/lost-found", icon: Compass, label: "Browse lost & found", note: "See the evidence behind each match" },
-  { href: "/map", icon: MapPinned, label: "Explore campus", note: "Reports near your buildings" },
+function one(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+const quickLinks = [
+  { href: "/report", icon: CirclePlus, label: "Report an issue" },
+  { href: "/notifications", icon: Bell, label: "Notifications" },
+  { href: "/map", icon: MapPinned, label: "Campus map" },
 ];
 
-export default async function StudentDashboard() {
+export default async function StudentPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireRole("STUDENT");
-  const myIssues = demoIssues.filter((issue) => issue.reportedBy === user.name);
+  const params = await searchParams;
+  const query: IssueQuery = {
+    q: one(params.q),
+    status: one(params.status),
+    priority: one(params.priority),
+    category: one(params.category),
+    building: one(params.building),
+    view: one(params.view) ?? "all",
+  };
+
+  const [stats, issues, count, buildings] = await Promise.all([
+    getStudentStats(user.id),
+    getIssues(query, user),
+    getIssueCount(query, user),
+    getBuildings(),
+  ]);
 
   return (
     <div className="space-y-8">
       <PageHeading
         eyebrow="Student workspace"
         title={`Welcome back, ${user.name.split(" ")[0]}`}
-        description="Your reports, discoveries and the pulse of campus — in one place."
-        aside={<Badge tone="neutral">Phase 1 · Demo preview</Badge>}
+        description="Everything you have reported, from the first review to the final fix. Every update comes from the live database."
+        aside={
+          <Link
+            href="/report"
+            className="inline-flex h-11 items-center gap-2 rounded-[4px] bg-forest px-4 text-sm font-medium text-paper transition-colors duration-150 hover:bg-evergreen"
+          >
+            <CirclePlus className="h-4 w-4" aria-hidden />
+            New report
+          </Link>
+        }
       />
 
       <PulseStrip
-        label="Your campus pulse"
+        label="Your reports"
         items={[
-          { label: "Active reports", value: myIssues.filter((issue) => issue.status !== "RESOLVED").length, note: "Across campus" },
-          { label: "Lost items", value: demoLostItems.length, note: "2 unresolved" },
-          { label: "Potential matches", value: demoMatches.length, note: "Check before claiming" },
-          { label: "Campus reports", value: demoIssues.length, note: "Shared sample" },
+          { label: "Active", value: stats.open, note: "Being reviewed or fixed" },
+          { label: "Awaiting review", value: stats.awaitingReview, note: "Not triaged yet" },
+          { label: "Resolved", value: stats.resolved, note: "Closed with a fix" },
+          { label: "Total filed", value: stats.total, note: "All time" },
         ]}
       />
 
-      <section aria-labelledby="quick-actions">
-        <SectionHeading id="quick-actions" eyebrow="Next step" title="Quick actions" />
-        <div className="mt-4 grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {actions.map(({ href, icon: Icon, label, note }, index) => (
-            <a
-              key={href}
-              href={href}
-              className="group flex min-h-[88px] items-center gap-3 px-4 py-4 transition-colors duration-150 hover:bg-sage/40"
-            >
-              <span className="self-start font-mono text-[10px] font-semibold text-pulse">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="rounded-[4px] border border-line bg-paper p-2 text-forest">
-                <Icon className="h-4 w-4" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold tracking-tight text-forest">{label}</span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-ink-soft">{note}</span>
-              </span>
-              <ArrowUpRight
-                className="h-4 w-4 shrink-0 text-moss transition-colors duration-150 group-hover:text-forest"
-                aria-hidden
-              />
-            </a>
-          ))}
-        </div>
-      </section>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-y border-line py-2">
+        {quickLinks.map(({ href, icon: Icon, label }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group inline-flex min-h-10 items-center gap-2 text-[12px] font-medium text-ink-soft transition-colors duration-150 hover:text-forest"
+          >
+            <Icon className="h-3.5 w-3.5 text-moss" aria-hidden />
+            {label}
+            <ArrowUpRight
+              className="h-3 w-3 text-moss transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </Link>
+        ))}
+      </div>
 
-      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-8">
-          <IssueTable issues={myIssues} title="My recent reports" description="Search and filter your reports by status." />
-          <ItemList items={demoLostItems} title="My lost & found reports" />
-        </div>
-        <div className="min-w-0 space-y-8">
-          <div>
-            <SectionHeading eyebrow="Spatial view" title="Campus activity" />
-            <div className="mt-4">
-              <CampusMap issues={demoIssues} compact />
-            </div>
-          </div>
-          <div>
-            <SectionHeading
-              eyebrow="Discovery"
-              title="Potential matches"
-              aside={
-                <Badge tone="warning">
-                  <Sparkles className="mr-1 inline h-3 w-3" aria-hidden />Demo engine
-                </Badge>
+      <section aria-labelledby="my-reports">
+        <SectionHeading
+          id="my-reports"
+          eyebrow="Tracking"
+          title="My reports"
+          description="Search your reports, filter by status or place, and open one to see the full timeline."
+          aside={
+            <span className="rounded-[3px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+              {count} {count === 1 ? "report" : "reports"}
+            </span>
+          }
+        />
+
+        <div className="mt-4 border border-line bg-paper">
+          <ViewTabs
+            basePath="/student"
+            current={query.view ?? "all"}
+            params={{ q: query.q, status: query.status, priority: query.priority, category: query.category, building: query.building }}
+            views={[
+              { value: "all", label: "All", count: stats.total },
+              { value: "open", label: "Open", count: stats.open },
+              { value: "resolved", label: "Resolved", count: stats.resolved },
+            ]}
+          />
+          <IssueFilters
+            basePath="/student"
+            query={query}
+            buildings={buildings}
+            hidden={{ view: query.view === "all" ? undefined : query.view }}
+          />
+
+          {issues.length === 0 ? (
+            <EmptyState
+              icon={ClipboardList}
+              title={stats.total === 0 ? "No reports yet" : "No reports match these filters"}
+              description={
+                stats.total === 0
+                  ? "When something on campus is broken or unsafe, report it and track the fix here."
+                  : "Try a different search term, or clear the filters to see all your reports."
               }
             />
-            <div className="mt-3 border-y border-line">
-              {demoMatches.map((match) => (
-                <MatchCard key={match.id} match={match} />
+          ) : (
+            <div>
+              {issues.map((issue) => (
+                <IssueCard key={issue.id} issue={issue} />
               ))}
             </div>
-          </div>
-          <ActivityFeed items={demoActivity} />
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
