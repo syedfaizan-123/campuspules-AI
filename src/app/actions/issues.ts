@@ -9,6 +9,7 @@ import type { IssueCategory, IssueStatus, Priority, Role } from "@/lib/domain";
 import { analyzeIssue } from "@/lib/ai/analyze-issue";
 import {
   ADMIN_TRANSITIONS,
+  EXTERNAL_ADMIN_TRANSITIONS,
   ISSUE_CATEGORIES,
   PRIORITIES,
   STAFF_TRANSITIONS,
@@ -468,8 +469,19 @@ export async function updateIssueFieldsAction(
 
 const assignSchema = z.object({
   issueId: z.string().min(1),
+  assigneeType: z.enum(["internal", "external"]),
   departmentId: z.string().min(1, "Choose a department."),
-  staffId: z.string().min(1, "Choose a staff member."),
+  staffId: z.string().trim().max(80).optional().or(z.literal("")),
+  externalName: z.string().trim().max(120).optional().or(z.literal("")),
+  externalPhone: z.string().trim().max(40).optional().or(z.literal("")),
+  externalEmail: z
+    .string()
+    .trim()
+    .max(160)
+    .email("Enter a valid external email address.")
+    .optional()
+    .or(z.literal("")),
+  externalOrganization: z.string().trim().max(160).optional().or(z.literal("")),
   dueDate: z.string().trim().optional().or(z.literal("")),
   note: z.string().trim().max(600).optional().or(z.literal("")),
 });
@@ -484,16 +496,36 @@ export async function assignIssueAction(
 
   const parsed = assignSchema.safeParse({
     issueId: text(formData, "issueId"),
+    assigneeType: text(formData, "assigneeType") || "internal",
     departmentId: text(formData, "departmentId"),
     staffId: text(formData, "staffId"),
+    externalName: text(formData, "externalName"),
+    externalPhone: text(formData, "externalPhone"),
+    externalEmail: text(formData, "externalEmail"),
+    externalOrganization: text(formData, "externalOrganization"),
     dueDate: text(formData, "dueDate"),
     note: text(formData, "note"),
   });
   if (!parsed.success) return fieldErrors(parsed.error);
   const input = parsed.data;
+  const note = input.note ?? "";
+  const staffId = input.staffId ?? "";
+  const externalName = input.externalName ?? "";
+  const externalPhone = input.externalPhone ?? "";
+  const externalEmail = input.externalEmail ?? "";
+  const externalOrganization = input.externalOrganization ?? "";
+
+  if (input.assigneeType === "internal" && !staffId) {
+    return { error: "Choose a staff member.", fieldErrors: { staffId: "Choose a staff member." } };
+  }
+  if (input.assigneeType === "external" && externalName.length < 2) {
+    return {
+      error: "Enter the external staff member's name.",
+      fieldErrors: { externalName: "At least 2 characters." },
+    };
+  }
 
   const dueDateValue = input.dueDate ?? "";
-  const note = input.note ?? "";
   const dueDate = parseDueDate(dueDateValue);
   if (dueDateValue && !dueDate) return fail("Choose a valid due date.");
 
@@ -514,73 +546,145 @@ export async function assignIssueAction(
         throw new Error("INVALID_TRANSITION");
       }
 
-      const [department, staff] = await Promise.all([
-        tx.department.findUnique({ where: { id: input.departmentId } }),
-        tx.user.findUnique({
-          where: { id: input.staffId },
-          select: { id: true, name: true, role: true, isActive: true, departmentId: true },
-        }),
-      ]);
+      const department = await tx.department.findUnique({ where: { id: input.departmentId } });
       if (!department) throw new Error("BAD_DEPARTMENT");
-      if (!staff || staff.role !== "MAINTENANCE" || !staff.isActive) {
-        throw new Error("BAD_STAFF");
-      }
-      if (staff.departmentId !== department.id) {
-        throw new Error("STAFF_DEPARTMENT");
-      }
 
-      await tx.issue.update({
-        where: { id: issue.id },
-        data: {
-          status: "ASSIGNED",
-          departmentId: department.id,
-          assignedToId: staff.id,
-        },
-      });
+      let timelineNote = note;
+      let staffNotice: { userId: string; title: string; body: string } | null = null;
+      let studentBody = "";
 
-      await tx.maintenanceAssignment.create({
-        data: {
-          issueId: issue.id,
-          staffId: staff.id,
-          assignedById: user.id,
-          dueDate,
-          status: "ASSIGNED",
-        },
-      });
+      if (input.assigneeType === "internal") {
+        const staff = await tx.user.findUnique({
+          where: { id: staffId },
+          select: { id: true, name: true, role: true, isActive: true, departmentId: true },
+        });
+        if (!staff || staff.role !== "MAINTENANCE" || !staff.isActive) {
+          throw new Error("BAD_STAFF");
+        }
+        if (staff.departmentId !== department.id) {
+          throw new Error("STAFF_DEPARTMENT");
+        }
+
+        await tx.issue.update({
+          where: { id: issue.id },
+          data: {
+            status: "ASSIGNED",
+            departmentId: department.id,
+            assignedToId: staff.id,
+          },
+        });
+
+        await tx.maintenanceAssignment.create({
+          data: {
+            issueId: issue.id,
+            assigneeType: "INTERNAL",
+            staffId: staff.id,
+            assignedById: user.id,
+            dueDate,
+            status: "ASSIGNED",
+          },
+        });
+
+        if (!timelineNote) {
+          timelineNote = `Assigned to ${staff.name}, ${department.name}${dueDate ? ` · due ${dueDate.toLocaleDateString("en-IN")}` : ""}.`;
+        }
+
+        staffNotice = {
+          userId: staff.id,
+          title: `Assigned: ${issue.complaintId}`,
+          body: `${issue.title} · ${department.name}${dueDate ? ` · due ${dueDate.toLocaleDateString("en-IN")}` : ""}`,
+        };
+        studentBody = `${staff.name} from ${department.name} will handle this report.`;
+
+        await tx.adminAuditLog.create({
+          data: {
+            actorId: user.id,
+            action: "ISSUE_ASSIGNED",
+            entityType: "Issue",
+            entityId: issue.id,
+            meta: {
+              assigneeType: "INTERNAL",
+              staffId: staff.id,
+              departmentId: department.id,
+              dueDate: dueDate?.toISOString() ?? null,
+            },
+          },
+        });
+      } else {
+        await tx.issue.update({
+          where: { id: issue.id },
+          data: {
+            status: "ASSIGNED",
+            departmentId: department.id,
+            assignedToId: null,
+          },
+        });
+
+        const assignment = await tx.maintenanceAssignment.create({
+          data: {
+            issueId: issue.id,
+            assigneeType: "EXTERNAL",
+            staffId: null,
+            externalName,
+            externalPhone: externalPhone || null,
+            externalEmail: externalEmail || null,
+            externalOrganization: externalOrganization || null,
+            assignedById: user.id,
+            dueDate,
+            status: "ASSIGNED",
+          },
+          select: { id: true },
+        });
+
+        const orgSuffix = externalOrganization ? ` (${externalOrganization})` : "";
+        if (!timelineNote) {
+          timelineNote = `Assigned to external maintenance staff: ${externalName}${orgSuffix}${dueDate ? ` · due ${dueDate.toLocaleDateString("en-IN")}` : ""}.`;
+        }
+        studentBody = `${externalName}${externalOrganization ? ` from ${externalOrganization}` : ""} will handle this report.`;
+
+        await tx.adminAuditLog.create({
+          data: {
+            actorId: user.id,
+            action: "ISSUE_ASSIGNED",
+            entityType: "Issue",
+            entityId: issue.id,
+            meta: {
+              assigneeType: "EXTERNAL",
+              assignmentId: assignment.id,
+              departmentId: department.id,
+              externalName,
+              externalPhone: externalPhone || null,
+              externalEmail: externalEmail || null,
+              externalOrganization: externalOrganization || null,
+              dueDate: dueDate?.toISOString() ?? null,
+            },
+          },
+        });
+      }
 
       await tx.issueUpdate.create({
         data: {
           issueId: issue.id,
           fromStatus: issue.status,
           status: "ASSIGNED",
-          note:
-            note ||
-            `Assigned to ${staff.name}, ${department.name}${dueDate ? ` · due ${dueDate.toLocaleDateString("en-IN")}` : ""}.`,
+          note: timelineNote,
           actorId: user.id,
         },
       });
 
-      await notify(tx, [staff.id], {
-        type: "ISSUE_ASSIGNED",
-        title: `Assigned: ${issue.complaintId}`,
-        body: `${issue.title} · ${department.name}${dueDate ? ` · due ${dueDate.toLocaleDateString("en-IN")}` : ""}`,
-        link: `/issues/${issue.id}`,
-      });
+      if (staffNotice) {
+        await notify(tx, [staffNotice.userId], {
+          type: "ISSUE_ASSIGNED",
+          title: staffNotice.title,
+          body: staffNotice.body,
+          link: `/issues/${issue.id}`,
+        });
+      }
       await notify(tx, [issue.reportedById], {
         type: "ISSUE_STATUS",
         title: `Assigned: ${issue.complaintId}`,
-        body: `${staff.name} from ${department.name} will handle this report.`,
+        body: studentBody,
         link: `/issues/${issue.id}`,
-      });
-
-      await tx.adminAuditLog.create({
-        data: {
-          actorId: user.id,
-          action: "ISSUE_ASSIGNED",
-          entityType: "Issue",
-          entityId: issue.id,
-          meta: { staffId: staff.id, departmentId: department.id, dueDate: dueDate?.toISOString() ?? null },
-        },
       });
     });
   } catch (error) {
@@ -795,6 +899,199 @@ export async function staffIssueAction(
   } catch (error) {
     if (stored.length > 0) await removeStoredImages(stored);
     console.error("staffIssueAction failed", error);
+    return fail("The update could not be saved. Please try again.");
+  }
+
+  revalidateIssue(issue.id);
+  return {
+    success:
+      target === "RESOLVED"
+        ? "Task resolved and the student has been notified."
+        : "Task updated.",
+  };
+}
+
+/**
+ * External maintenance staff do not have CampusPulse accounts, so an
+ * administrator records work progress and resolution on their behalf.
+ * Only the report's latest assignment must be EXTERNAL; internal assignments
+ * continue to use staffIssueAction from the staff member's own login.
+ */
+export async function adminExternalProgressAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const auth = await actor(["ADMIN"]);
+  if ("error" in auth) return fail(auth.error);
+  const { user } = auth;
+
+  const parsed = staffSchema.safeParse({
+    issueId: text(formData, "issueId"),
+    action: text(formData, "action"),
+    note: text(formData, "note"),
+  });
+  if (!parsed.success) return fieldErrors(parsed.error);
+  const input = parsed.data;
+  const note = input.note ?? "";
+
+  if ((input.action === "hold" || input.action === "resolve") && note.length < 10) {
+    return {
+      error:
+        input.action === "hold"
+          ? "Explain why the work is on hold."
+          : "Describe the fix before resolving.",
+      fieldErrors: { note: "At least 10 characters." },
+    };
+  }
+
+  const target: IssueStatus =
+    input.action === "start" || input.action === "resume"
+      ? "IN_PROGRESS"
+      : input.action === "hold"
+        ? "ON_HOLD"
+        : "RESOLVED";
+
+  let completionImages;
+  try {
+    completionImages =
+      input.action === "resolve"
+        ? await prepareImages(filesFrom(formData, "photos"), MAX_COMPLETION_IMAGES)
+        : [];
+  } catch (error) {
+    return fail(error instanceof UploadError ? error.message : "The photos could not be read.");
+  }
+
+  const issue = await prisma.issue.findUnique({
+    where: { id: input.issueId },
+    select: {
+      id: true,
+      status: true,
+      complaintId: true,
+      title: true,
+      reportedById: true,
+      assignedToId: true,
+      assignments: {
+        select: { id: true, status: true, assigneeType: true, externalName: true },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
+    },
+  });
+
+  const assignment = issue?.assignments[0];
+  if (!issue || !assignment || assignment.assigneeType !== "EXTERNAL" || issue.assignedToId) {
+    return fail("This report is not assigned to external maintenance staff.");
+  }
+  if (!EXTERNAL_ADMIN_TRANSITIONS[issue.status]?.includes(target)) {
+    return fail("That action is not valid for this report's current status.");
+  }
+
+  let stored: Awaited<ReturnType<typeof storeImages>> = [];
+  if (completionImages.length > 0) {
+    try {
+      stored = await storeImages(issue.id, completionImages);
+    } catch (error) {
+      console.error("adminExternalProgressAction image save failed", error);
+      return fail("The completion photos could not be saved. Please try again.");
+    }
+  }
+
+  const externalName = assignment.externalName ?? "External maintenance staff";
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.issue.update({
+        where: { id: issue.id },
+        data: {
+          status: target,
+          ...(target === "RESOLVED"
+            ? { resolvedAt: new Date(), resolutionNote: note }
+            : {}),
+        },
+      });
+
+      await tx.issueUpdate.create({
+        data: {
+          issueId: issue.id,
+          fromStatus: issue.status,
+          status: target,
+          note:
+            note ||
+            (input.action === "resume"
+              ? `Work resumed with ${externalName}.`
+              : target === "IN_PROGRESS"
+                ? `Work started with ${externalName}.`
+                : "Status updated."),
+          actorId: user.id,
+        },
+      });
+
+      await tx.maintenanceAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          status: target === "RESOLVED" ? "COMPLETED" : "IN_PROGRESS",
+          ...(target === "RESOLVED"
+            ? { completedAt: new Date(), workNotes: note }
+            : note
+              ? { workNotes: note }
+              : {}),
+        },
+      });
+
+      if (stored.length > 0) {
+        await tx.issueImage.createMany({
+          data: stored.map((image) => ({
+            issueId: issue.id,
+            kind: "COMPLETION" as const,
+            url: image.storageKey,
+            mimeType: image.mimeType,
+            size: image.size,
+            uploadedById: user.id,
+          })),
+        });
+      }
+
+      if (target === "RESOLVED") {
+        await notify(tx, [issue.reportedById], {
+          type: "ISSUE_RESOLVED",
+          title: `Resolved: ${issue.complaintId}`,
+          body: note,
+          link: `/issues/${issue.id}`,
+        });
+      } else if (target === "ON_HOLD") {
+        await notify(tx, [issue.reportedById], {
+          type: "ISSUE_STATUS",
+          title: `On hold: ${issue.complaintId}`,
+          body: note,
+          link: `/issues/${issue.id}`,
+        });
+      } else {
+        await notify(tx, [issue.reportedById], {
+          type: "ISSUE_STATUS",
+          title: `${input.action === "resume" ? "Work resumed" : "Work started"}: ${issue.complaintId}`,
+          body: `${issue.title} is now in progress with ${externalName}.`,
+          link: `/issues/${issue.id}`,
+        });
+      }
+
+      await tx.adminAuditLog.create({
+        data: {
+          actorId: user.id,
+          action: "ISSUE_EXTERNAL_STATUS_UPDATED",
+          entityType: "Issue",
+          entityId: issue.id,
+          meta: {
+            assignmentId: assignment.id,
+            externalName,
+            fromStatus: issue.status,
+            toStatus: target,
+          },
+        },
+      });
+    });
+  } catch (error) {
+    if (stored.length > 0) await removeStoredImages(stored);
+    console.error("adminExternalProgressAction failed", error);
     return fail("The update could not be saved. Please try again.");
   }
 

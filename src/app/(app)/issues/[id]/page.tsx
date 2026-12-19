@@ -5,7 +5,9 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  Mail,
   MapPin,
+  Phone,
   ScanSearch,
   ShieldAlert,
   UserRound,
@@ -72,6 +74,14 @@ export default async function IssueDetailPage({
     .filter(Boolean)
     .join(" · ");
   const assignment = issue.assignments[0];
+  const externalAssignment =
+    assignment?.assigneeType === "EXTERNAL" &&
+    (issue.status === "ASSIGNED" ||
+      issue.status === "IN_PROGRESS" ||
+      issue.status === "ON_HOLD" ||
+      issue.status === "RESOLVED")
+      ? assignment
+      : null;
   const created = search.created === "1";
   const closed = issue.status === "RESOLVED" || issue.status === "REJECTED";
 
@@ -265,6 +275,8 @@ export default async function IssueDetailPage({
                 departmentId={issue.departmentId}
                 departments={departments}
                 staff={staff}
+                assigneeType={assignment?.assigneeType ?? null}
+                externalName={externalAssignment?.externalName ?? null}
               />
             </section>
           ) : null}
@@ -308,6 +320,11 @@ export default async function IssueDetailPage({
                     <UserRound className="h-3.5 w-3.5 text-moss" aria-hidden />
                     Assigned to {issue.assignedTo.name}
                   </p>
+                ) : externalAssignment?.externalName ? (
+                  <p className="flex items-center gap-2 text-[12px] text-forest">
+                    <UserRound className="h-3.5 w-3.5 text-moss" aria-hidden />
+                    Assigned to external maintenance staff: {externalAssignment.externalName}
+                  </p>
                 ) : (
                   <p className="text-[12px] text-ink-soft">No maintenance team assigned yet.</p>
                 )}
@@ -344,8 +361,38 @@ export default async function IssueDetailPage({
               <MetaRow
                 icon={Wrench}
                 label="Assigned to"
-                value={issue.assignedTo?.name ?? "Not assigned"}
+                value={
+                  issue.assignedTo?.name ??
+                  (externalAssignment?.externalName
+                    ? `External: ${externalAssignment.externalName}`
+                    : "Not assigned")
+                }
               />
+              {user.role === "ADMIN" && externalAssignment ? (
+                <>
+                  {externalAssignment.externalOrganization ? (
+                    <MetaRow
+                      icon={Building2}
+                      label="External organization"
+                      value={externalAssignment.externalOrganization}
+                    />
+                  ) : null}
+                  {externalAssignment.externalPhone ? (
+                    <MetaRow
+                      icon={Phone}
+                      label="External phone"
+                      value={externalAssignment.externalPhone}
+                    />
+                  ) : null}
+                  {externalAssignment.externalEmail ? (
+                    <MetaRow
+                      icon={Mail}
+                      label="External email"
+                      value={externalAssignment.externalEmail}
+                    />
+                  ) : null}
+                </>
+              ) : null}
               {assignment?.dueDate ? (
                 <MetaRow
                   icon={CalendarClock}

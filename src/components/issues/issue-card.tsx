@@ -71,10 +71,16 @@ export function IssueCard({
               {issue.reportedBy.name}
             </span>
           ) : null}
-          {showAssignee && issue.assignedTo ? (
+          {showAssignee && (issue.assignedTo || issue.assignments[0]?.assigneeType === "EXTERNAL") ? (
             <span className="inline-flex items-center gap-1">
               <Wrench className="h-3.5 w-3.5 shrink-0 text-moss" aria-hidden />
-              {issue.assignedTo.name}
+              {issue.assignedTo ? (
+                issue.assignedTo.name
+              ) : (
+                <>
+                  External: {issue.assignments[0]?.externalName ?? "Maintenance staff"}
+                </>
+              )}
             </span>
           ) : null}
           {issue.department ? (

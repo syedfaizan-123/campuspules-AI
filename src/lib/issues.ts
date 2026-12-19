@@ -27,7 +27,14 @@ export const issueSummaryInclude = {
     take: 1,
   },
   assignments: {
-    select: { id: true, dueDate: true, status: true },
+    select: {
+      id: true,
+      assigneeType: true,
+      externalName: true,
+      staff: { select: { id: true, name: true, email: true } },
+      dueDate: true,
+      status: true,
+    },
     orderBy: { createdAt: "desc" },
     take: 1,
   },
@@ -59,6 +66,11 @@ export const issueDetailInclude = {
   assignments: {
     select: {
       id: true,
+      assigneeType: true,
+      externalName: true,
+      externalPhone: true,
+      externalEmail: true,
+      externalOrganization: true,
       status: true,
       dueDate: true,
       workNotes: true,

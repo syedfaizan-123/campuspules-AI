@@ -155,3 +155,10 @@ export const STAFF_TRANSITIONS: Partial<Record<IssueStatus, IssueStatus[]>> = {
   IN_PROGRESS: ["ON_HOLD", "RESOLVED"],
   ON_HOLD: ["IN_PROGRESS", "RESOLVED"],
 };
+
+// External assignees have no login, so administrators record their progress.
+export const EXTERNAL_ADMIN_TRANSITIONS: Partial<Record<IssueStatus, IssueStatus[]>> = {
+  ASSIGNED: ["IN_PROGRESS", "ON_HOLD"],
+  IN_PROGRESS: ["ON_HOLD", "RESOLVED"],
+  ON_HOLD: ["IN_PROGRESS", "RESOLVED"],
+};

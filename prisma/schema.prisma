@@ -54,6 +54,11 @@ enum AssignmentStatus {
   COMPLETED
 }
 
+enum AssigneeType {
+  INTERNAL
+  EXTERNAL
+}
+
 enum ItemCategory {
   ELECTRONICS
   ID
@@ -248,22 +253,28 @@ model IssueUpdate {
 }
 
 model MaintenanceAssignment {
-  id           String           @id @default(cuid())
-  issueId      String
-  issue        Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  staffId      String
-  staff        User             @relation("AssignmentStaff", fields: [staffId], references: [id])
-  assignedById String
-  assignedBy   User             @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
-  dueDate      DateTime?
-  status       AssignmentStatus @default(ASSIGNED)
-  workNotes    String?
-  completedAt  DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id                   String           @id @default(cuid())
+  issueId              String
+  issue                Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  assigneeType         AssigneeType     @default(INTERNAL)
+  staffId              String?
+  staff                User?            @relation("AssignmentStaff", fields: [staffId], references: [id])
+  externalName         String?
+  externalPhone        String?
+  externalEmail        String?
+  externalOrganization String?
+  assignedById         String
+  assignedBy           User             @relation("AssignmentAssignedBy", fields: [assignedById], references: [id])
+  dueDate              DateTime?
+  status               AssignmentStatus @default(ASSIGNED)
+  workNotes            String?
+  completedAt          DateTime?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   @@index([staffId, status])
   @@index([issueId, status])
+  @@index([assigneeType, status])
 }
 
 model LostItem {

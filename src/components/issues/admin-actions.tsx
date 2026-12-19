@@ -1,11 +1,22 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CheckCircle2, Loader2, LockKeyhole, Send, UserRoundCheck, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  ImagePlus,
+  Loader2,
+  LockKeyhole,
+  PauseCircle,
+  PlayCircle,
+  Send,
+  UserRoundCheck,
+  XCircle,
+} from "lucide-react";
 import type { IssueCategory, IssueStatus, Priority } from "@prisma/client";
 
 import {
   addInternalNoteAction,
+  adminExternalProgressAction,
   assignIssueAction,
   decideIssueAction,
   reviewIssueAction,
@@ -72,6 +83,8 @@ export function AdminIssueActions({
   departmentId,
   departments,
   staff,
+  assigneeType,
+  externalName,
 }: {
   issueId: string;
   status: IssueStatus;
@@ -80,6 +93,8 @@ export function AdminIssueActions({
   departmentId: string | null;
   departments: { id: string; name: string }[];
   staff: { id: string; name: string; departmentId: string | null }[];
+  assigneeType: "INTERNAL" | "EXTERNAL" | null;
+  externalName: string | null;
 }) {
   const [reviewState, reviewAction, reviewPending] = useActionState<ActionState, FormData>(
     reviewIssueAction,
@@ -101,10 +116,18 @@ export function AdminIssueActions({
     addInternalNoteAction,
     {},
   );
+  const [externalState, externalAction, externalPending] = useActionState<ActionState, FormData>(
+    adminExternalProgressAction,
+    {},
+  );
 
   const [selectedDepartment, setSelectedDepartment] = useState(departmentId ?? "");
+  const [assigneeMode, setAssigneeMode] = useState<"internal" | "external">("internal");
   const departmentStaff = staff.filter((member) => member.departmentId === selectedDepartment);
   const closed = status === "RESOLVED" || status === "REJECTED";
+  const externalInProgress =
+    assigneeType === "EXTERNAL" &&
+    (status === "ASSIGNED" || status === "IN_PROGRESS" || status === "ON_HOLD");
 
   return (
     <div className="divide-y divide-line">
@@ -188,10 +211,31 @@ export function AdminIssueActions({
       {status === "APPROVED" ? (
         <Section
           title="Assign a team"
-          description="Pick the department and one of its active staff members. The student and staff member are notified."
+          description="Pick the department and an active staff member, or assign an external maintenance contact. The student is notified; internal staff also receive a task notification."
         >
           <form action={assignAction} className="space-y-2.5">
             <input type="hidden" name="issueId" value={issueId} />
+            <input type="hidden" name="assigneeType" value={assigneeMode} />
+            <div>
+              <span className={labelClass}>Assignee type</span>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="Assignee type">
+                {(["internal", "external"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={assigneeMode === mode}
+                    onClick={() => setAssigneeMode(mode)}
+                    className={`min-h-11 rounded-[4px] border px-3 text-[12px] font-semibold transition-colors duration-150 ${
+                      assigneeMode === mode
+                        ? "border-forest bg-sage/50 text-forest"
+                        : "border-line bg-paper text-ink-soft hover:border-forest"
+                    }`}
+                  >
+                    {mode === "internal" ? "Internal staff" : "External staff"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div>
               <label htmlFor="assign-department" className={labelClass}>
                 Department
@@ -214,33 +258,95 @@ export function AdminIssueActions({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="assign-staff" className={labelClass}>
-                Staff member
-              </label>
-              <select
-                id="assign-staff"
-                name="staffId"
-                required
-                defaultValue=""
-                disabled={!selectedDepartment}
-                className={fieldClass}
-              >
-                <option value="" disabled>
-                  {selectedDepartment ? "Choose a staff member" : "Choose a department first"}
-                </option>
-                {departmentStaff.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name}
+            {assigneeMode === "internal" ? (
+              <div>
+                <label htmlFor="assign-staff" className={labelClass}>
+                  Staff member
+                </label>
+                <select
+                  id="assign-staff"
+                  name="staffId"
+                  required
+                  defaultValue=""
+                  disabled={!selectedDepartment}
+                  className={fieldClass}
+                >
+                  <option value="" disabled>
+                    {selectedDepartment ? "Choose a staff member" : "Choose a department first"}
                   </option>
-                ))}
-              </select>
-              {selectedDepartment && departmentStaff.length === 0 ? (
-                <p className="mt-1 text-[11px] text-[#963a33]">
-                  No active staff in this department.
-                </p>
-              ) : null}
-            </div>
+                  {departmentStaff.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                    </option>
+                  ))}
+                </select>
+                {selectedDepartment && departmentStaff.length === 0 ? (
+                  <p className="mt-1 text-[11px] text-[#963a33]">
+                    No active staff in this department. Switch to External staff to assign outside
+                    help.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="assign-external-name" className={labelClass}>
+                    External staff name <span className="text-alert">*</span>
+                  </label>
+                  <input
+                    id="assign-external-name"
+                    name="externalName"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    placeholder="e.g. Ramesh Kumar"
+                    className={fieldClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="assign-external-org" className={labelClass}>
+                    Organization (optional)
+                  </label>
+                  <input
+                    id="assign-external-org"
+                    name="externalOrganization"
+                    type="text"
+                    maxLength={160}
+                    placeholder="e.g. City Electrical Works"
+                    className={fieldClass}
+                  />
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="assign-external-phone" className={labelClass}>
+                      Phone (optional)
+                    </label>
+                    <input
+                      id="assign-external-phone"
+                      name="externalPhone"
+                      type="tel"
+                      maxLength={40}
+                      placeholder="Contact number"
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="assign-external-email" className={labelClass}>
+                      Email (optional)
+                    </label>
+                    <input
+                      id="assign-external-email"
+                      name="externalEmail"
+                      type="email"
+                      maxLength={160}
+                      placeholder="name@example.com"
+                      className={fieldClass}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
             <div>
               <label htmlFor="assign-due" className={labelClass}>
                 Due date (optional)
@@ -263,7 +369,11 @@ export function AdminIssueActions({
             <Button
               type="submit"
               size="sm"
-              disabled={assignPending || departmentStaff.length === 0}
+              disabled={
+                assignPending ||
+                !selectedDepartment ||
+                (assigneeMode === "internal" && departmentStaff.length === 0)
+              }
             >
               {assignPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -274,6 +384,141 @@ export function AdminIssueActions({
             </Button>
           </form>
           <Feedback state={assignState} />
+        </Section>
+      ) : null}
+
+      {externalInProgress ? (
+        <Section
+          title={`External staff progress${externalName ? ` · ${externalName}` : ""}`}
+          description="External maintenance staff do not have a CampusPulse login. Record their progress or resolution here; the student is notified."
+        >
+          {status === "ASSIGNED" ? (
+            <form action={externalAction} className="space-y-2">
+              <input type="hidden" name="issueId" value={issueId} />
+              <input type="hidden" name="action" value="start" />
+              <label htmlFor="external-start-note" className={labelClass}>
+                Work note (optional)
+              </label>
+              <textarea
+                id="external-start-note"
+                name="note"
+                rows={2}
+                maxLength={1200}
+                placeholder="When is the external team starting work?"
+                className={areaClass}
+              />
+              <Button type="submit" size="sm" disabled={externalPending}>
+                {externalPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <PlayCircle className="h-4 w-4" aria-hidden />
+                )}
+                Mark work started
+              </Button>
+            </form>
+          ) : null}
+
+          {status === "ON_HOLD" ? (
+            <form action={externalAction} className="space-y-2">
+              <input type="hidden" name="issueId" value={issueId} />
+              <input type="hidden" name="action" value="resume" />
+              <label htmlFor="external-resume-note" className={labelClass}>
+                Resume note (optional)
+              </label>
+              <textarea
+                id="external-resume-note"
+                name="note"
+                rows={2}
+                maxLength={1200}
+                placeholder="What changed? e.g. replacement part received."
+                className={areaClass}
+              />
+              <Button type="submit" size="sm" variant="secondary" disabled={externalPending}>
+                {externalPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <PlayCircle className="h-4 w-4" aria-hidden />
+                )}
+                Resume work
+              </Button>
+            </form>
+          ) : null}
+
+          {status === "ASSIGNED" || status === "IN_PROGRESS" ? (
+            <form action={externalAction} className="space-y-2 border-t border-line pt-3">
+              <input type="hidden" name="issueId" value={issueId} />
+              <input type="hidden" name="action" value="hold" />
+              <label htmlFor="external-hold-note" className={labelClass}>
+                Why is work paused? <span className="text-alert">*</span>
+              </label>
+              <textarea
+                id="external-hold-note"
+                name="note"
+                rows={2}
+                maxLength={1200}
+                required
+                minLength={10}
+                placeholder="e.g. Waiting for a replacement part from the vendor."
+                className={areaClass}
+              />
+              <Button type="submit" size="sm" variant="secondary" disabled={externalPending}>
+                <PauseCircle className="h-4 w-4" aria-hidden />
+                Put on hold
+              </Button>
+            </form>
+          ) : null}
+
+          {status === "IN_PROGRESS" || status === "ON_HOLD" ? (
+            <form action={externalAction} className="space-y-2.5 border-t border-line pt-3">
+              <input type="hidden" name="issueId" value={issueId} />
+              <input type="hidden" name="action" value="resolve" />
+              <div>
+                <label htmlFor="external-resolve-note" className={labelClass}>
+                  What was fixed? <span className="text-alert">*</span>
+                </label>
+                <textarea
+                  id="external-resolve-note"
+                  name="note"
+                  rows={3}
+                  maxLength={1200}
+                  required
+                  minLength={10}
+                  placeholder="Describe the repair, parts used, and how you checked it works."
+                  className={areaClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="external-completion-photos" className={labelClass}>
+                  Completion photos (optional, up to 3)
+                </label>
+                <label
+                  htmlFor="external-completion-photos"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] border border-dashed border-moss/60 bg-ivory px-3 text-[12px] text-ink-soft transition-colors duration-150 hover:border-forest hover:bg-sage/30"
+                >
+                  <ImagePlus className="h-4 w-4 text-moss" aria-hidden />
+                  Attach photos of the finished work
+                </label>
+                <input
+                  id="external-completion-photos"
+                  name="photos"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="sr-only"
+                />
+              </div>
+              <Button type="submit" size="sm" disabled={externalPending}>
+                {externalPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" aria-hidden />
+                )}
+                Mark resolved
+              </Button>
+            </form>
+          ) : null}
+
+          <Feedback state={externalState} />
         </Section>
       ) : null}
 
