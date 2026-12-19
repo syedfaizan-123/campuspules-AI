@@ -22,30 +22,44 @@ export async function GET(
   const { id } = await params;
   const item = await prisma.lostItem.findUnique({
     where: { id },
-    select: { imageUrl: true },
+    select: { imageUrl: true, imageData: true, imageMimeType: true },
   });
   if (!item?.imageUrl || !item.imageUrl.startsWith(`lost-items/${id}/`)) {
     return new Response("Not found", { status: 404 });
   }
 
-  const filePath = resolveUploadPath(item.imageUrl);
-  if (!filePath) return new Response("Not found", { status: 404 });
-
   const extension = item.imageUrl.slice(item.imageUrl.lastIndexOf(".") + 1).toLowerCase();
-  const mimeType = MIME_TYPES[extension];
-  if (!mimeType) return new Response("Not found", { status: 404 });
+  const storedMime = item.imageMimeType && Object.values(MIME_TYPES).includes(item.imageMimeType)
+    ? item.imageMimeType
+    : null;
 
-  try {
-    const file = await readFile(filePath);
-    return new Response(new Uint8Array(file), {
-      headers: {
-        "Content-Type": mimeType,
-        "Content-Length": String(file.byteLength),
-        "Cache-Control": "private, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return new Response("Not found", { status: 404 });
+  let bytes: Uint8Array<ArrayBuffer> | null = null;
+  let mimeType: string | null = null;
+
+  if (item.imageData && storedMime) {
+    bytes = new Uint8Array(item.imageData);
+    mimeType = storedMime;
+  } else {
+    const filePath = resolveUploadPath(item.imageUrl);
+    const diskMime = MIME_TYPES[extension];
+    if (filePath && diskMime) {
+      try {
+        bytes = new Uint8Array(await readFile(filePath));
+        mimeType = diskMime;
+      } catch {
+        bytes = null;
+      }
+    }
   }
+
+  if (!bytes || !mimeType) return new Response("Not found", { status: 404 });
+
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": mimeType,
+      "Content-Length": String(bytes.byteLength),
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

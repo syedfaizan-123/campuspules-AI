@@ -9,7 +9,7 @@ CampusPulse AI is a Next.js campus operations app with a distinctive Forest/Ivor
 ## What works now
 
 - **Student reporting** — validated title, description, category, building, area, floor, room and landmark, plus up to four photos (JPG/PNG/WebP, 5 MB each).
-- **Real issue records** — monthly `CP-YYMM-NNN` complaint IDs allocated inside the create transaction; images stored under `uploads/` and served only through an authenticated route.
+- **Real issue records** — monthly `CP-YYMM-NNN` complaint IDs allocated inside the create transaction; photos are resized in the browser and stored in Postgres, then served only through an authenticated route.
 - **Automated triage abstraction** — `src/lib/ai/analyze-issue.ts` returns a clearly labelled rule-based fallback (`mode: "rules"`) when no AI provider is configured. It never claims to be AI. Suggestions are stored separately from the admin's final decision.
 - **Status lifecycle** — `REPORTED → UNDER_REVIEW → APPROVED → ASSIGNED → IN_PROGRESS → ON_HOLD | RESOLVED`, plus `REJECTED`. Transitions are validated server-side and written to a timeline with actor, timestamp, from/to status and notes.
 - **Student tracking** — own issues only, with search, status/priority/category/building filters, photo gallery, status stepper, department/assignee, public timeline and resolution details.
@@ -41,7 +41,7 @@ Requirements: Node.js 20+, npm 10+, and PostgreSQL. On a machine without a local
 4. Deploy. The `vercel-build` script runs `prisma generate && prisma migrate deploy && next build --turbopack`, so pending migrations are applied during the build.
 5. (Optional) Seed demo data once from your machine against the hosted DB: set `DATABASE_URL` to the hosted DB and run `npm run db:setup`.
 
-**Note:** report photos and lost-item photos are stored on local disk (`uploads/`). On Vercel this storage is ephemeral, so uploaded images may not persist across deploys/instances. Use Railway/Render/Fly with persistent disk if you need durable uploads before blob storage is added.
+**Photos on Vercel:** report and lost-item photos are resized in the browser (about 700 KB each) and stored as `bytea` in the `DATABASE_URL` Postgres database, so uploads work on Vercel's read-only filesystem and survive redeploys. Legacy files already in `uploads/` remain readable through the disk fallback; no extra storage service or environment variable is needed. Keep `next.config.ts` body limit for local development — Vercel enforces its 4.5 MB request body limit.
 
 ```bash
 git clone https://github.com/syedfaizan-123/campuspules-AI.git
@@ -114,7 +114,7 @@ Role dashboards are guarded server-side. Server actions re-check authentication 
 
 Key models: `User`, `Department`, `Issue`, `IssueImage`, `IssueUpdate`, `MaintenanceAssignment`, `Notification`, `Location`, `LostItem`, `Claim`.
 
-The migration lives in `prisma/migrations/20261128141647_phase2_issue_management/`. The seed is idempotent for departments, locations and users, and skips issues when any already exist.
+Migrations live in `prisma/migrations/` and are applied non-destructively by `prisma migrate deploy`. The seed is idempotent for departments, locations and users, and skips issues when any already exist.
 
 ---
 
@@ -132,7 +132,7 @@ The migration lives in `prisma/migrations/20261128141647_phase2_issue_management
 - Client-supplied roles are never trusted; all server actions call the same role guards.
 - Student, staff and admin queries are scoped by reporter/assignee/role before data leaves the server.
 - Internal notes are filtered out for non-admins server-side.
-- Uploads are validated by magic bytes, size and count; paths are constrained to the uploads directory and served through an authenticated route.
+- Uploads are validated by magic bytes, size and count; browser-side resizing keeps photos under Vercel's request/response limits, and every image is served through an authenticated route.
 - Status transitions and assignment rules are validated inside transactions; invalid transitions are rejected.
 
 ---

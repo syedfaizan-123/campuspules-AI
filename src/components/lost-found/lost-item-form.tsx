@@ -5,6 +5,7 @@ import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, X } from "lucide
 
 import { createLostItemAction, type ActionState } from "@/app/actions/lost-found";
 import { Button } from "@/components/ui/button";
+import { preparePhotoForUpload } from "@/lib/client-images";
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from "@/lib/lost-found";
 
 const fieldClass =
@@ -41,6 +42,8 @@ export function LostItemForm() {
     dateLost: today,
   });
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef(photo);
   photoRef.current = photo;
@@ -80,11 +83,31 @@ export function LostItemForm() {
     setValues((current) => ({ ...current, [name]: next }));
   }
 
-  function replacePhoto(file: File | undefined) {
-    if (photo) URL.revokeObjectURL(photo.url);
-    const next = file ? { file, url: URL.createObjectURL(file) } : null;
-    setPhoto(next);
-    syncPhotoInput(next);
+  async function replacePhoto(file: File | undefined) {
+    if (!file) {
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto(null);
+      syncPhotoInput(null);
+      setPhotoError(null);
+      return;
+    }
+
+    setPreparing(true);
+    setPhotoError(null);
+    try {
+      const prepared = await preparePhotoForUpload(file);
+      const next = { file: prepared, url: URL.createObjectURL(prepared) };
+      if (photo) URL.revokeObjectURL(photo.url);
+      setPhoto(next);
+      syncPhotoInput(next);
+    } catch (error) {
+      syncPhotoInput(photo);
+      setPhotoError(
+        error instanceof Error ? error.message : "The selected photo could not be prepared.",
+      );
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function removePhoto() {
@@ -257,8 +280,8 @@ export function LostItemForm() {
           Photo
         </legend>
         <p className="text-[12px] leading-relaxed text-ink-soft">
-          One optional photo. JPG, PNG or WebP, up to 5 MB. A clear photo makes it easier to spot
-          the item.
+          One optional photo. JPG, PNG or WebP, up to 5 MB; large photos are resized automatically
+          for upload. A clear photo makes it easier to spot the item.
         </p>
 
         <input
@@ -267,8 +290,9 @@ export function LostItemForm() {
           name="photo"
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          disabled={preparing}
           className="sr-only"
-          onChange={(event) => replacePhoto(event.target.files?.[0])}
+          onChange={(event) => void replacePhoto(event.target.files?.[0])}
         />
 
         {photo ? (
@@ -303,7 +327,7 @@ export function LostItemForm() {
             <span className="text-[11px] text-ink-soft">Optional</span>
           </label>
         )}
-        <FieldError message={fieldErrors.photo} />
+        <FieldError message={photoError ?? fieldErrors.photo} />
       </fieldset>
 
       <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -311,11 +335,11 @@ export function LostItemForm() {
           Your item appears in the lost &amp; found list. The owner&apos;s name is shown so the
           campus community can help return it.
         </p>
-        <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">
-          {pending ? (
+        <Button type="submit" size="lg" disabled={pending || preparing} className="w-full sm:w-auto">
+          {pending || preparing ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Posting…
+              {preparing ? "Preparing photo…" : "Posting…"}
             </>
           ) : (
             <>

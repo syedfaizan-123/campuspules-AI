@@ -5,6 +5,7 @@ import { AlertCircle, Camera, CheckCircle2, ImagePlus, Loader2, MapPin, X } from
 
 import { createIssueAction, type ActionState } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
+import { preparePhotoForUpload } from "@/lib/client-images";
 import { CATEGORY_META, ISSUE_CATEGORIES } from "@/lib/domain";
 
 const fieldClass =
@@ -20,6 +21,8 @@ function FieldError({ message }: { message?: string }) {
 export function ReportForm({ buildings }: { buildings: string[] }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createIssueAction, {});
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const [preparing, setPreparing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef(photos);
   photosRef.current = photos;
@@ -39,13 +42,36 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
     inputRef.current.files = transfer.files;
   }
 
-  function replacePhotos(files: FileList | null) {
-    photos.forEach((photo) => URL.revokeObjectURL(photo.url));
-    const next = Array.from(files ?? [])
-      .slice(0, 4)
-      .map((file) => ({ file, url: URL.createObjectURL(file) }));
-    setPhotos(next);
-    syncInput(next);
+  async function replacePhotos(files: FileList | null) {
+    const selected = Array.from(files ?? []).slice(0, 4);
+    if (selected.length === 0) {
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      setPhotos([]);
+      syncInput([]);
+      setPhotoError(null);
+      return;
+    }
+
+    setPreparing(true);
+    setPhotoError(null);
+    const next: { file: File; url: string }[] = [];
+    try {
+      for (const file of selected) {
+        const prepared = await preparePhotoForUpload(file);
+        next.push({ file: prepared, url: URL.createObjectURL(prepared) });
+      }
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      setPhotos(next);
+      syncInput(next);
+    } catch (error) {
+      next.forEach((photo) => URL.revokeObjectURL(photo.url));
+      syncInput(photos);
+      setPhotoError(
+        error instanceof Error ? error.message : "The selected photos could not be prepared.",
+      );
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function removePhoto(url: string) {
@@ -146,8 +172,8 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
           Photos
         </legend>
         <p className="text-[12px] leading-relaxed text-ink-soft">
-          Up to 4 photos. JPG, PNG or WebP, 5 MB each. Clear photos help the team find the problem
-          faster.
+          Up to 4 photos. JPG, PNG or WebP, 5 MB each. Large photos are resized automatically for
+          upload. Clear photos help the team find the problem faster.
         </p>
 
         <input
@@ -157,8 +183,9 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
+          disabled={preparing}
           className="sr-only"
-          onChange={(event) => replacePhotos(event.target.files)}
+          onChange={(event) => void replacePhotos(event.target.files)}
         />
 
         {photos.length === 0 ? (
@@ -197,7 +224,7 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
             </label>
           </div>
         )}
-        <FieldError message={fieldErrors.photos} />
+        <FieldError message={photoError ?? fieldErrors.photos} />
       </fieldset>
 
       <fieldset className="space-y-4 border-t border-line pt-5">
@@ -293,11 +320,11 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
           Your report goes to campus operations. An automated first pass flags the likely category
           and urgency; a person confirms the priority before work is assigned.
         </p>
-        <Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">
-          {pending ? (
+        <Button type="submit" size="lg" disabled={pending || preparing} className="w-full sm:w-auto">
+          {pending || preparing ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Submitting…
+              {preparing ? "Preparing photos…" : "Submitting…"}
             </>
           ) : (
             <>

@@ -20,25 +20,28 @@ export async function GET(
 
   const image = await prisma.issueImage.findFirst({
     where: { id: imageId, issueId: id },
-    select: { url: true, mimeType: true },
+    select: { url: true, mimeType: true, data: true },
   });
   if (!image) return new Response("Not found", { status: 404 });
 
-  const filePath = resolveUploadPath(image.url);
-  if (!filePath) return new Response("Not found", { status: 404 });
-
-  try {
-    const file = await readFile(filePath);
-    return new Response(new Uint8Array(file), {
-      headers: {
-        "Content-Type": image.mimeType,
-        "Content-Length": String(file.byteLength),
-        // Role-scoped images must not linger in a shared browser cache after sign-out.
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return new Response("Not found", { status: 404 });
+  let bytes: Uint8Array<ArrayBuffer> | null = image.data ? new Uint8Array(image.data) : null;
+  if (!bytes) {
+    const filePath = resolveUploadPath(image.url);
+    if (!filePath) return new Response("Not found", { status: 404 });
+    try {
+      bytes = new Uint8Array(await readFile(filePath));
+    } catch {
+      return new Response("Not found", { status: 404 });
+    }
   }
+
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": image.mimeType,
+      "Content-Length": String(bytes.byteLength),
+      // Role-scoped images must not linger in a shared browser cache after sign-out.
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
