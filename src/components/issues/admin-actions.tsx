@@ -27,9 +27,9 @@ import { Button } from "@/components/ui/button";
 import { ISSUE_CATEGORIES, PRIORITIES, categoryLabel, priorityLabel } from "@/lib/domain";
 
 const fieldClass =
-  "h-11 w-full rounded-[4px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "h-11 w-full rounded-[14px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 focus:border-forest focus:ring-2 focus:ring-pulse/30";
 const areaClass =
-  "w-full rounded-[4px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "w-full rounded-[14px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
 const labelClass =
   "mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss";
 
@@ -39,9 +39,9 @@ function Feedback({ state }: { state: ActionState }) {
   return (
     <p
       role={error ? "alert" : "status"}
-      className={`mt-2 flex items-start gap-2 rounded-[4px] border px-3 py-2 text-[12px] ${
+      className={`mt-2 flex items-start gap-2 rounded-[14px] border px-3 py-2 text-[12px] ${
         error
-          ? "border-alert/40 bg-alert/10 text-[#963a33]"
+          ? "border-alert/40 bg-alert/10 text-alert"
           : "border-forest/30 bg-sage/40 text-forest"
       }`}
     >
@@ -281,7 +281,7 @@ export function AdminIssueActions({
                   ))}
                 </select>
                 {selectedDepartment && departmentStaff.length === 0 ? (
-                  <p className="mt-1 text-[11px] text-[#963a33]">
+                  <p className="mt-1 text-[11px] text-alert">
                     No active staff in this department. Switch to External staff to assign outside
                     help.
                   </p>
@@ -493,7 +493,7 @@ export function AdminIssueActions({
                 </label>
                 <label
                   htmlFor="external-completion-photos"
-                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] border border-dashed border-moss/60 bg-ivory px-3 text-[12px] text-ink-soft transition-colors duration-150 hover:border-forest hover:bg-sage/30"
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[14px] border border-dashed border-moss/60 bg-ivory px-3 text-[12px] text-ink-soft transition-colors duration-150 hover:border-forest hover:bg-sage/30"
                 >
                   <ImagePlus className="h-4 w-4 text-moss" aria-hidden />
                   Attach photos of the finished work

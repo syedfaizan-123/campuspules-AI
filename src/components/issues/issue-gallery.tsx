@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { ImageIcon } from "lucide-react";
 
+import { riseDelay } from "@/lib/motion";
+
 type GalleryImage = { id: string; kind: "REPORT" | "COMPLETION"; mimeType: string };
 
 function Gallery({ issueId, title, images }: { issueId: string; title: string; images: GalleryImage[] }) {
@@ -14,13 +16,14 @@ function Gallery({ issueId, title, images }: { issueId: string; title: string; i
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {images.map((image) => (
+        {images.map((image, index) => (
           <a
             key={image.id}
             href={`/api/issues/${issueId}/images/${image.id}`}
             target="_blank"
             rel="noreferrer"
-            className="group relative block overflow-hidden rounded-[3px] border border-line bg-ivory"
+            className="cp-rise group relative block overflow-hidden rounded-[12px] border border-line bg-ivory"
+            style={riseDelay(index)}
           >
             <Image
               src={`/api/issues/${issueId}/images/${image.id}`}
@@ -28,7 +31,7 @@ function Gallery({ issueId, title, images }: { issueId: string; title: string; i
               width={480}
               height={360}
               unoptimized
-              className="h-32 w-full object-cover transition-opacity duration-150 group-hover:opacity-90 sm:h-40"
+              className="h-32 w-full object-cover transition-[opacity,transform] duration-200 group-hover:scale-[1.03] group-hover:opacity-95 sm:h-40"
             />
             <span className="sr-only">Open photo in a new tab</span>
           </a>

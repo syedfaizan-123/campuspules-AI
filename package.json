@@ -7,9 +7,12 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
+    "postinstall": "prisma generate",
     "db": "node scripts/db.mjs",
     "db:setup": "prisma migrate deploy && prisma db seed",
-    "db:reset": "prisma migrate reset --force"
+    "admin:create": "tsx scripts/create-admin.ts",
+    "db:reset": "prisma migrate reset --force",
+    "vercel-build": "prisma generate && prisma migrate deploy && next build --turbopack"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -17,6 +20,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "lucide-react": "^1.81.0",
+    "motion": "^15.0.3",
     "next": "15.5.29",
     "prisma": "^6.19.3",
     "react": "19.1.0",
@@ -27,6 +31,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
+    "@types/google.maps": "^3.67.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -305,6 +305,16 @@ export async function decideIssueAction(
         },
       });
 
+      await tx.adminAuditLog.create({
+        data: {
+          actorId: user.id,
+          action: target === "APPROVED" ? "ISSUE_APPROVED" : "ISSUE_REJECTED",
+          entityType: "Issue",
+          entityId: issue.id,
+          meta: { from: issue.status, to: target, reason: reason || null },
+        },
+      });
+
       await notify(tx, [issue.reportedById], {
         type: target === "APPROVED" ? "ISSUE_APPROVED" : "ISSUE_REJECTED",
         title:
@@ -873,22 +883,29 @@ export async function staffIssueAction(
         });
       }
 
+      // Both the student and campus operations see maintenance progress.
+      const admins = await tx.user.findMany({
+        where: { role: "ADMIN", isActive: true },
+        select: { id: true },
+      });
+      const recipients = [issue.reportedById, ...admins.map((admin) => admin.id)];
+
       if (target === "RESOLVED") {
-        await notify(tx, [issue.reportedById], {
+        await notify(tx, recipients, {
           type: "ISSUE_RESOLVED",
           title: `Resolved: ${issue.complaintId}`,
           body: note,
           link: `/issues/${issue.id}`,
         });
       } else if (target === "ON_HOLD") {
-        await notify(tx, [issue.reportedById], {
+        await notify(tx, recipients, {
           type: "ISSUE_STATUS",
           title: `On hold: ${issue.complaintId}`,
           body: note,
           link: `/issues/${issue.id}`,
         });
       } else {
-        await notify(tx, [issue.reportedById], {
+        await notify(tx, recipients, {
           type: "ISSUE_STATUS",
           title: `${input.action === "resume" ? "Work resumed" : "Work started"}: ${issue.complaintId}`,
           body: `${issue.title} is now in progress.`,

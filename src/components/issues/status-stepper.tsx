@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 
 import { PROGRESS_STEPS, STATUS_META, statusLabel, type IssueStatus } from "@/lib/domain";
+import { riseDelay } from "@/lib/motion";
 
 function currentStep(status: IssueStatus) {
   if (status === "REJECTED") return -1;
@@ -12,7 +13,7 @@ export function StatusStepper({ status }: { status: IssueStatus }) {
   const active = currentStep(status);
   if (status === "REJECTED") {
     return (
-      <p className="border-l-2 border-alert bg-alert/10 px-4 py-3 text-[13px] leading-relaxed text-[#963a33]">
+      <p className="border-l-2 border-alert bg-alert/10 px-4 py-3 text-[13px] leading-relaxed text-alert">
         This report was closed during review. The rejection reason is shown in the timeline below.
       </p>
     );
@@ -29,7 +30,8 @@ export function StatusStepper({ status }: { status: IssueStatus }) {
             <li key={step} className="relative flex flex-col items-center text-center" aria-current={current ? "step" : undefined}>
               {index < PROGRESS_STEPS.length - 1 ? (
                 <span
-                  className={`absolute left-1/2 top-3.5 h-0.5 w-full ${index < active ? "bg-forest" : "bg-line"}`}
+                  className={`absolute left-1/2 top-3.5 h-0.5 w-full ${index < active ? "bg-forest cp-fill" : "bg-line"}`}
+                  style={index < active ? riseDelay(index + 1) : undefined}
                   aria-hidden
                 />
               ) : null}
@@ -38,9 +40,9 @@ export function StatusStepper({ status }: { status: IssueStatus }) {
                   done
                     ? "border-forest bg-forest text-paper"
                     : current
-                      ? "border-pulse bg-pulse/20 text-[#7a4a19] ring-2 ring-pulse/30"
+                      ? "border-pulse bg-pulse/20 text-ink-soft ring-2 ring-pulse/30"
                       : "border-line bg-paper text-moss"
-                }`}
+                }${current ? " cp-pop" : ""}`}
               >
                 {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : index + 1}
               </span>
@@ -69,7 +71,7 @@ export function StatusStepper({ status }: { status: IssueStatus }) {
                     done
                       ? "border-forest bg-forest text-paper"
                       : current
-                        ? "border-pulse bg-pulse/20 text-[#7a4a19]"
+                        ? "border-pulse bg-pulse/20 text-ink-soft"
                         : "border-line bg-paper text-moss"
                   }`}
                 >

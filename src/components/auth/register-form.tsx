@@ -1,19 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Eye, EyeOff, Loader2, Mail, LockKeyhole, User } from "lucide-react";
+import { AtSign, Eye, EyeOff, Loader2, LockKeyhole, Mail, UserRound } from "lucide-react";
 
 import { registerAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 
 const fieldBaseClass =
-  "h-11 w-full rounded-[4px] border border-line bg-paper pl-9 text-sm text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "h-11 w-full rounded-[14px] border border-line bg-paper pl-9 text-sm text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
 const fieldClass = `${fieldBaseClass} pr-3`;
 const passwordFieldClass = `${fieldBaseClass} pr-11`;
-const labelClass = "mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-moss";
+const labelClass =
+  "mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-moss";
 const toggleClass =
-  "absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-[4px] text-moss transition-colors duration-150 hover:text-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pulse/50";
+  "absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-[14px] text-moss transition-colors duration-150 hover:text-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pulse/50";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -25,25 +27,40 @@ function SubmitButton() {
           Creating account…
         </>
       ) : (
-        "Create account"
+        "Create student account"
       )}
     </Button>
   );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="cp-rise mt-1 text-[11px] font-medium text-alert">{message}</p>;
 }
 
 export function RegisterForm() {
   const [state, action] = useActionState(registerAction, {});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const errors = state.fieldErrors ?? {};
 
   return (
     <form action={action} className="space-y-4" noValidate>
+      {state.error ? (
+        <p
+          role="alert"
+          className="cp-rise rounded-[14px] border border-alert/40 bg-alert/10 px-3 py-2 text-xs text-alert"
+        >
+          {state.error}
+        </p>
+      ) : null}
+
       <div>
         <label htmlFor="name" className={labelClass}>
           Full name
         </label>
         <div className="relative">
-          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
+          <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
           <input
             id="name"
             name="name"
@@ -54,112 +71,133 @@ export function RegisterForm() {
             maxLength={100}
             placeholder="Your full name"
             className={fieldClass}
-            aria-invalid={Boolean(state.fieldErrors?.name)}
+            aria-invalid={Boolean(errors.name)}
           />
         </div>
-        {state.fieldErrors?.name && (
-          <p className="mt-1 text-[11px] font-medium text-[#963a33]">{state.fieldErrors.name}</p>
-        )}
+        <FieldError message={errors.name} />
       </div>
 
       <div>
-        <label htmlFor="email" className={labelClass}>
-          Email address <span className="text-alert">*</span>
+        <label htmlFor="username" className={labelClass}>
+          Username
+        </label>
+        <div className="relative">
+          <AtSign className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            required
+            minLength={3}
+            maxLength={30}
+            placeholder="aarav.sharma"
+            className={fieldClass}
+            aria-invalid={Boolean(errors.username)}
+          />
+        </div>
+        <FieldError message={errors.username} />
+      </div>
+
+      <div>
+        <label htmlFor="register-email" className={labelClass}>
+          Email address
         </label>
         <div className="relative">
           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
           <input
-            id="email"
+            id="register-email"
             name="email"
             type="email"
             autoComplete="email"
             required
             placeholder="you@campus.edu"
             className={fieldClass}
-            aria-invalid={Boolean(state.fieldErrors?.email)}
+            aria-invalid={Boolean(errors.email)}
           />
         </div>
-        {state.fieldErrors?.email && (
-          <p className="mt-1 text-[11px] font-medium text-[#963a33]">{state.fieldErrors.email}</p>
-        )}
+        <FieldError message={errors.email} />
       </div>
 
-      <div>
-        <label htmlFor="password" className={labelClass}>
-          Password <span className="text-alert">*</span>
-        </label>
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
-          <input
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={200}
-            placeholder="At least 8 characters"
-            className={passwordFieldClass}
-            aria-invalid={Boolean(state.fieldErrors?.password)}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((visible) => !visible)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            aria-controls="password"
-            aria-pressed={showPassword}
-            className={toggleClass}
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-          </button>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="register-password" className={labelClass}>
+            Password
+          </label>
+          <div className="relative">
+            <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
+            <input
+              id="register-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              minLength={8}
+              maxLength={200}
+              placeholder="At least 8 characters"
+              className={passwordFieldClass}
+              aria-invalid={Boolean(errors.password)}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-controls="register-password"
+              aria-pressed={showPassword}
+              className={toggleClass}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+            </button>
+          </div>
+          <FieldError message={errors.password} />
         </div>
-        {state.fieldErrors?.password && (
-          <p className="mt-1 text-[11px] font-medium text-[#963a33]">{state.fieldErrors.password}</p>
-        )}
+        <div>
+          <label htmlFor="confirm-password" className={labelClass}>
+            Confirm password
+          </label>
+          <div className="relative">
+            <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
+            <input
+              id="confirm-password"
+              name="confirmPassword"
+              type={showConfirmPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              placeholder="Repeat password"
+              className={passwordFieldClass}
+              aria-invalid={Boolean(errors.confirmPassword)}
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((visible) => !visible)}
+              aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+              aria-controls="confirm-password"
+              aria-pressed={showConfirmPassword}
+              className={toggleClass}
+            >
+              {showConfirmPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+            </button>
+          </div>
+          <FieldError message={errors.confirmPassword} />
+        </div>
       </div>
 
-      <div>
-        <label htmlFor="confirmPassword" className={labelClass}>
-          Confirm password <span className="text-alert">*</span>
-        </label>
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-moss" />
-          <input
-            id="confirmPassword"
-            name="confirmPassword"
-            type={showConfirmPassword ? "text" : "password"}
-            autoComplete="new-password"
-            required
-            placeholder="Confirm your password"
-            className={passwordFieldClass}
-            aria-invalid={Boolean(state.fieldErrors?.confirmPassword)}
-          />
-          <button
-            type="button"
-            onClick={() => setShowConfirmPassword((visible) => !visible)}
-            aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
-            aria-controls="confirmPassword"
-            aria-pressed={showConfirmPassword}
-            className={toggleClass}
-          >
-            {showConfirmPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-          </button>
-        </div>
-        {state.fieldErrors?.confirmPassword && (
-          <p className="mt-1 text-[11px] font-medium text-[#963a33]">{state.fieldErrors.confirmPassword}</p>
-        )}
-      </div>
-
-      {state.error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-[4px] border border-alert/40 bg-alert/10 px-3 py-2.5 text-[13px] text-[#963a33]"
-        >
-          <span>{state.error}</span>
-        </div>
-      )}
+      <p className="text-[11px] leading-relaxed text-ink-soft">
+        New accounts are student accounts. Administrator and maintenance access is provisioned
+        separately.
+      </p>
 
       <SubmitButton />
+
+      <p className="text-center text-[12px] text-ink-soft">
+        Already have an account?{" "}
+        <Link
+          href="/login"
+          className="font-medium text-forest underline decoration-line underline-offset-4 hover:decoration-forest"
+        >
+          Sign in
+        </Link>
+      </p>
     </form>
   );
 }

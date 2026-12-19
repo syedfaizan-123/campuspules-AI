@@ -12,7 +12,7 @@ export function PageHeading({
   aside?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6">
+    <div className="flex flex-wrap items-end justify-between gap-5 border-b border-line pb-6 cp-rise">
       <div className="min-w-0">
         <p className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-moss">
           <span className="h-px w-8 bg-pulse" aria-hidden />

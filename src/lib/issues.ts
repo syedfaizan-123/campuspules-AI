@@ -17,9 +17,10 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/session";
 
 export const issueSummaryInclude = {
-  reportedBy: { select: { id: true, name: true } },
+  reportedBy: { select: { id: true, name: true, username: true } },
   assignedTo: { select: { id: true, name: true } },
   department: { select: { id: true, name: true } },
+  location: { select: { lat: true, lng: true } },
   images: {
     where: { kind: "REPORT" },
     select: { id: true, mimeType: true },
@@ -41,7 +42,7 @@ export const issueSummaryInclude = {
 } satisfies Prisma.IssueInclude;
 
 export const issueDetailInclude = {
-  reportedBy: { select: { id: true, name: true, email: true } },
+  reportedBy: { select: { id: true, name: true, username: true, email: true } },
   assignedTo: { select: { id: true, name: true, email: true } },
   department: { select: { id: true, name: true, slug: true } },
   location: {
@@ -120,6 +121,8 @@ const ACTIVE_STATUSES: IssueStatus[] = [
 function viewFilter(view: string | undefined, role: Role): Prisma.IssueWhereInput {
   if (role === "ADMIN") {
     switch (view) {
+      case "pending":
+        return { status: { in: ["REPORTED", "UNDER_REVIEW"] } };
       case "new":
         return { status: "REPORTED" };
       case "review":
@@ -137,6 +140,8 @@ function viewFilter(view: string | undefined, role: Role): Prisma.IssueWhereInpu
         return { status: { in: ["ASSIGNED", "IN_PROGRESS", "ON_HOLD"] } };
       case "resolved":
         return { status: "RESOLVED" };
+      case "rejected":
+        return { status: "REJECTED" };
       default:
         return {};
     }

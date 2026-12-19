@@ -22,7 +22,7 @@ export function ActivityFeed({ items }: { items: DemoActivity[] }) {
           const Icon = icons[item.kind];
           return (
             <div key={item.id} className="flex items-start gap-3 border-t border-line py-3 first:border-0 first:pt-0">
-              <span className="mt-0.5 rounded-[3px] border border-line bg-ivory p-1.5 text-forest">
+              <span className="mt-0.5 rounded-[12px] border border-line bg-ivory p-1.5 text-forest">
                 <Icon className="h-3.5 w-3.5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">

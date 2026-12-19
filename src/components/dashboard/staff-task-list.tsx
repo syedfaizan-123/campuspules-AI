@@ -40,10 +40,10 @@ export function StaffTaskList({ issues }: { issues: DemoIssue[] }) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search ID or location"
             aria-label="Search tasks"
-            className="h-10 w-full rounded-[4px] border border-line bg-paper pl-9 pr-3 text-[13px] text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
+            className="h-10 w-full rounded-[14px] border border-line bg-paper pl-9 pr-3 text-[13px] text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
           />
         </div>
-        <div className="flex items-center gap-1 rounded-[4px] border border-line bg-ivory p-1" role="group" aria-label="Filter tasks">
+        <div className="flex items-center gap-1 rounded-[14px] border border-line bg-ivory p-1" role="group" aria-label="Filter tasks">
           {([
             ["ALL", "All"],
             ["OPEN", "Assigned"],
@@ -54,7 +54,7 @@ export function StaffTaskList({ issues }: { issues: DemoIssue[] }) {
               type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`min-h-10 cursor-pointer rounded-[3px] px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors duration-150 ${
+              className={`min-h-10 cursor-pointer rounded-[12px] px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] transition-colors duration-150 ${
                 filter === value ? "bg-forest text-paper" : "text-ink-soft hover:bg-sage/60"
               }`}
             >

@@ -12,6 +12,7 @@ import { IssueFilters } from "@/components/issues/issue-filters";
 import { ViewTabs } from "@/components/issues/view-tabs";
 import { isDemoEmail } from "@/lib/demo-mode";
 import { getBuildings, getIssueCount, getIssues, getStudentStats, type IssueQuery } from "@/lib/issues";
+import { riseDelay } from "@/lib/motion";
 import { requireRole } from "@/lib/session";
 import { getStudentDirectory } from "@/lib/students";
 
@@ -61,7 +62,7 @@ export default async function StudentPage({
         aside={
           <Link
             href="/report"
-            className="inline-flex h-11 items-center gap-2 rounded-[4px] bg-forest px-4 text-sm font-medium text-paper transition-colors duration-150 hover:bg-evergreen"
+            className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-forest px-4 text-sm font-medium text-paper transition-colors duration-150 hover:bg-forest/90"
           >
             <CirclePlus className="h-4 w-4" aria-hidden />
             New report
@@ -103,7 +104,7 @@ export default async function StudentPage({
           title="My reports"
           description="Search your reports, filter by status or place, and open one to see the full timeline."
           aside={
-            <span className="rounded-[3px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+            <span className="rounded-[12px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
               {count} {count === 1 ? "report" : "reports"}
             </span>
           }
@@ -139,8 +140,10 @@ export default async function StudentPage({
             />
           ) : (
             <div>
-              {typedIssues.map((issue: typeof issues[number]) => (
-                <IssueCard key={issue.id} issue={issue} />
+              {typedIssues.map((issue: typeof issues[number], index) => (
+                <div key={issue.id} className="cp-rise" style={riseDelay(index)}>
+                  <IssueCard issue={issue} />
+                </div>
               ))}
             </div>
           )}

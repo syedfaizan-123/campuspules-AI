@@ -17,6 +17,7 @@ const SECRET = process.env.SESSION_SECRET ?? "campuspulse-demo-secret-change-me"
 export type SessionUser = {
   id: string;
   name: string;
+  username: string;
   email: string;
   role: Role;
   departmentId: string | null;
@@ -83,6 +84,7 @@ async function loadUser(userId: string): Promise<SessionUser | null> {
     select: {
       id: true,
       name: true,
+      username: true,
       email: true,
       role: true,
       isActive: true,
@@ -96,6 +98,7 @@ async function loadUser(userId: string): Promise<SessionUser | null> {
   return {
     id: user.id,
     name: user.name,
+    username: user.username,
     email: user.email,
     role: user.role as Role,
     departmentId: user.departmentId,

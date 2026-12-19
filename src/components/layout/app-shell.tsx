@@ -20,21 +20,17 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { logoutAction, previewDemoAction, returnToAccountAction } from "@/app/actions/auth";
 import type { Role } from "@/lib/domain";
 
-const demoRoles = [
-  { role: "STUDENT" as const, label: "Student", icon: GraduationCap },
-  { role: "ADMIN" as const, label: "Administrator", icon: ShieldCheck },
-  { role: "MAINTENANCE" as const, label: "Maintenance", icon: Wrench },
-];
-
 const pageTitles: Record<string, string> = {
   "/student": "My reports",
   "/admin": "Issue queue",
+  "/admin/maintenance-workers": "Maintenance workers",
   "/staff": "Work queue",
   "/dashboard": "Workspace",
   "/profile": "My profile",
@@ -59,6 +55,7 @@ const navByRole: Record<Role, { href: string; label: string; icon: typeof Compas
   ],
   ADMIN: [
     { href: "/admin", label: "Issue queue", icon: LayoutDashboard },
+    { href: "/admin/maintenance-workers", label: "Maintenance workers", icon: Wrench },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
     { href: "/lost-found", label: "Lost & found", icon: Compass },
@@ -69,6 +66,14 @@ const navByRole: Record<Role, { href: string; label: string; icon: typeof Compas
     { href: "/map", label: "Campus map", icon: MapPinned },
   ],
 };
+
+const idleItem = "text-rail-muted hover:bg-rail/5 hover:text-rail";
+
+const demoRoles = [
+  { role: "STUDENT" as const, label: "Student", icon: GraduationCap },
+  { role: "ADMIN" as const, label: "Administrator", icon: ShieldCheck },
+  { role: "MAINTENANCE" as const, label: "Maintenance", icon: Wrench },
+];
 
 export function AppShell({
   user,
@@ -93,19 +98,18 @@ export function AppShell({
     .map((part) => part[0])
     .join("");
 
-  function renderSidebar(mini: boolean) {
+  function renderSidebar(mini: boolean, scope: string) {
     return (
       <div className="relative flex h-full flex-col overflow-hidden bg-evergreen text-rail">
-        <span className="absolute inset-x-0 top-0 h-0.5 bg-pulse" aria-hidden />
         <div
-          className={`flex h-16 shrink-0 items-center border-b border-paper/10 ${
-            mini ? "justify-center px-2" : "justify-between px-5"
+          className={`flex h-16 shrink-0 items-center border-b border-rail/10 ${
+            mini ? "justify-center px-2" : "justify-between px-4"
           }`}
         >
           <Brand compact={mini} />
           <button
             type="button"
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded text-rail-muted transition-colors duration-150 hover:bg-paper/10 hover:text-rail lg:hidden"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-rail-muted transition-colors duration-150 hover:bg-rail/10 hover:text-rail lg:hidden"
             onClick={() => setOpen(false)}
             aria-label="Close navigation"
           >
@@ -113,9 +117,9 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
           {!mini ? (
-            <p className="px-3 pb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-rail-muted">
+            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-rail-muted/80">
               Workspace
             </p>
           ) : null}
@@ -130,24 +134,32 @@ export function AppShell({
                 aria-current={active ? "page" : undefined}
                 aria-label={mini ? item.label : undefined}
                 title={mini ? item.label : undefined}
-                className={`relative mb-1 flex min-h-11 items-center gap-3 rounded-[4px] px-3 text-[14px] transition-colors duration-150 ${
-                  active ? "bg-paper/10 text-rail" : "text-rail-muted hover:bg-paper/5 hover:text-rail"
+                className={`relative isolate mb-1 flex min-h-11 items-center gap-3 rounded-full px-3 text-[14px] transition-colors duration-150 ${
+                  active ? "text-rail" : idleItem
                 } ${mini ? "justify-center px-0" : ""}`}
               >
                 {active ? (
-                  <span className="absolute bottom-1.5 left-0 top-1.5 w-0.5 bg-pulse" aria-hidden />
+                  <motion.span
+                    layoutId={`nav-active-${scope}`}
+                    className="absolute inset-0 -z-10 rounded-full bg-rail/10 shadow-[inset_0_0_0_1px_rgba(255,255,255,.06)]"
+                    transition={{ type: "spring", stiffness: 480, damping: 38 }}
+                    aria-hidden
+                  />
                 ) : null}
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />
                 {mini ? null : item.label}
+                {active && !mini ? (
+                  <span className="ml-auto h-1.5 w-1.5 rounded-full bg-rail" aria-hidden />
+                ) : null}
               </Link>
             );
           })}
 
-          <div className={mini ? "my-4 flex justify-center" : "my-5 px-3"}>
-            <span className="block h-px w-8 bg-paper/15" aria-hidden />
+          <div className={mini ? "my-4 flex justify-center" : "my-4 px-3"}>
+            <span className="block h-px w-8 bg-rail/15" aria-hidden />
           </div>
           {!mini ? (
-            <p className="px-3 pb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-rail-muted">
+            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-rail-muted/80">
               Account
             </p>
           ) : null}
@@ -157,20 +169,29 @@ export function AppShell({
             aria-current={pathname === "/profile" ? "page" : undefined}
             aria-label={mini ? "My profile" : undefined}
             title={mini ? "My profile" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-[4px] px-3 text-[14px] transition-colors duration-150 ${
-              pathname === "/profile"
-                ? "bg-paper/10 text-rail"
-                : "text-rail-muted hover:bg-paper/5 hover:text-rail"
+            className={`relative isolate mb-1 flex min-h-11 items-center gap-3 rounded-full px-3 text-[14px] transition-colors duration-150 ${
+              pathname === "/profile" ? "text-rail" : idleItem
             } ${mini ? "justify-center px-0" : ""}`}
           >
+            {pathname === "/profile" ? (
+              <motion.span
+                layoutId={`nav-active-${scope}`}
+                className="absolute inset-0 -z-10 rounded-full bg-rail/10 shadow-[inset_0_0_0_1px_rgba(255,255,255,.06)]"
+                transition={{ type: "spring", stiffness: 480, damping: 38 }}
+                aria-hidden
+              />
+            ) : null}
             <UserRound className="h-4 w-4 shrink-0" aria-hidden />
             {mini ? null : "My profile"}
+            {pathname === "/profile" && !mini ? (
+              <span className="ml-auto h-1.5 w-1.5 rounded-full bg-rail" aria-hidden />
+            ) : null}
           </Link>
 
           {(demoEnabled || canReturnToAccount) && (
             <>
               {!mini ? (
-                <p className="px-3 pb-2 pt-8 font-mono text-[10px] uppercase tracking-[0.18em] text-rail-muted">
+                <p className="px-3 pb-2 pt-8 text-[10px] font-semibold uppercase tracking-[0.18em] text-rail-muted/80">
                   Demo preview
                 </p>
               ) : null}
@@ -180,7 +201,7 @@ export function AppShell({
                     type="submit"
                     aria-label={mini ? "Back to my account" : undefined}
                     title={mini ? "Back to my account" : undefined}
-                    className={`mb-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[4px] px-3 text-left text-[13px] text-rail-accent transition-colors duration-150 hover:bg-paper/5 hover:text-rail ${
+                    className={`mb-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-left text-[13px] text-rail-accent transition-colors duration-150 hover:bg-rail/5 hover:text-rail ${
                       mini ? "justify-center px-0" : ""
                     }`}
                   >
@@ -200,8 +221,10 @@ export function AppShell({
                           type="submit"
                           aria-label={mini ? `Preview as ${role.label}` : undefined}
                           title={mini ? `Preview as ${role.label}` : undefined}
-                          className={`mb-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[4px] px-3 text-left text-[13px] transition-colors duration-150 ${
-                            active ? "bg-pulse/15 text-rail-accent" : "text-rail-muted hover:bg-paper/5 hover:text-rail"
+                          className={`mb-1 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-left text-[13px] transition-colors duration-150 ${
+                            active
+                              ? "bg-pulse/15 text-rail-accent"
+                              : "text-rail-muted hover:bg-rail/5 hover:text-rail"
                           } ${mini ? "justify-center px-0" : ""}`}
                         >
                           <Icon className="h-4 w-4 shrink-0" aria-hidden />
@@ -215,18 +238,18 @@ export function AppShell({
           )}
         </nav>
 
-        <div className="shrink-0 border-t border-paper/10 p-4">
-          <div className={`flex items-center gap-3 ${mini ? "justify-center" : ""}`}>
+        <div className="shrink-0 border-t border-rail/10 p-3">
+          <div className={`flex items-center gap-3 ${mini ? "justify-center px-0" : "px-1"}`}>
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-rail-muted/30 bg-paper/10 font-mono text-[11px] font-semibold text-rail-accent"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rail/10 font-mono text-[11px] font-semibold text-rail ring-1 ring-white/10"
               title={demoSession ? "Demo session" : undefined}
             >
               {initials}
             </span>
             {mini ? null : (
               <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium text-rail">{user.name}</span>
-                <span className="block truncate font-mono text-[10px] text-rail-muted">{user.email}</span>
+                <span className="block truncate text-[13px] font-semibold text-rail">{user.name}</span>
+                <span className="block truncate text-[10px] text-rail-muted">{user.email}</span>
                 {demoSession ? (
                   <span className="mt-1 inline-flex rounded-[3px] border border-pulse/50 bg-pulse/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-rail-accent">
                     Demo session
@@ -240,8 +263,8 @@ export function AppShell({
               type="submit"
               aria-label={mini ? "Sign out" : undefined}
               title={mini ? "Sign out" : undefined}
-              className={`mt-3 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[4px] px-2 text-[13px] text-rail-muted transition-colors duration-150 hover:bg-paper/5 hover:text-rail ${
-                mini ? "justify-center" : ""
+              className={`mt-2 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-full px-3 text-[13px] text-rail-muted transition-colors duration-150 hover:bg-rail/5 hover:text-rail ${
+                mini ? "justify-center px-0" : ""
               }`}
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden />
@@ -254,32 +277,53 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen">
       <aside
-        className={`fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-150 ease-out lg:block ${
-          collapsed ? "w-20" : "w-64"
+        className={`fixed inset-y-3 left-3 z-40 hidden overflow-hidden rounded-[26px] shadow-[0_28px_60px_-26px_rgba(0,0,0,.55)] ring-1 ring-white/10 transition-[width] duration-200 ease-out lg:block ${
+          collapsed ? "w-[72px]" : "w-[248px]"
         }`}
       >
-        {renderSidebar(collapsed)}
+        {renderSidebar(collapsed, "desktop")}
       </aside>
 
-      {open ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-scrim/70"
-            onClick={() => setOpen(false)}
-            aria-label="Close navigation overlay"
-          />
-          <aside className="absolute inset-y-0 left-0 w-[272px] shadow-xl">{renderSidebar(false)}</aside>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            key="mobile-nav"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-50 lg:hidden"
+          >
+            <button
+              type="button"
+              className="absolute inset-0 bg-scrim/60 backdrop-blur-sm"
+              onClick={() => setOpen(false)}
+              aria-label="Close navigation overlay"
+            />
+            <motion.aside
+              initial={{ x: -28 }}
+              animate={{ x: 0 }}
+              exit={{ x: -28 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-y-3 left-3 w-[264px] overflow-hidden rounded-[26px] shadow-[0_28px_60px_-20px_rgba(0,0,0,.6)]"
+            >
+              {renderSidebar(false, "mobile")}
+            </motion.aside>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-      <div className={`transition-[padding] duration-150 ease-out ${collapsed ? "lg:pl-20" : "lg:pl-64"}`}>
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-ivory/95 px-4 backdrop-blur-sm sm:px-6">
+      <div
+        className={`min-h-screen transition-[padding] duration-200 ease-out ${
+          collapsed ? "lg:pl-[100px]" : "lg:pl-[276px]"
+        }`}
+      >
+        <header className="sticky top-3 z-30 mx-3 mt-3 flex h-14 items-center gap-2 rounded-full border border-line bg-paper/70 px-3 shadow-[var(--cp-shadow)] backdrop-blur-xl sm:mx-5 lg:mx-6">
           <button
             type="button"
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-[4px] border border-line bg-paper text-forest transition-colors duration-150 hover:bg-sage/40 lg:hidden"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-line bg-paper/60 text-forest transition-colors duration-150 hover:bg-paper lg:hidden"
             onClick={() => setOpen(true)}
             aria-label="Open navigation"
           >
@@ -287,23 +331,23 @@ export function AppShell({
           </button>
           <button
             type="button"
-            className="hidden h-11 w-11 cursor-pointer items-center justify-center rounded-[4px] text-moss transition-colors duration-150 hover:bg-sage/50 hover:text-forest lg:flex"
+            className="hidden h-10 w-10 cursor-pointer items-center justify-center rounded-full text-moss transition-colors duration-150 hover:bg-sage/60 hover:text-forest lg:flex"
             onClick={() => setCollapsed((value) => !value)}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-pressed={collapsed}
           >
             {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
           </button>
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-moss">
+          <div className="min-w-0 flex-1 px-1">
+            <p className="hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-moss sm:block">
               Workspace <span className="px-1 text-line">/</span> {pageTitle(pathname)}
             </p>
             <p className="truncate text-sm font-semibold text-forest">{pageTitle(pathname)}</p>
           </div>
           <ThemeToggle />
-          <span className="hidden items-center gap-2 rounded-full border border-line bg-paper px-3 py-1 sm:inline-flex">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-pulse" aria-hidden />
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+          <span className="hidden items-center gap-2 rounded-full border border-line bg-paper/50 px-3 py-1.5 sm:inline-flex">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-forest" aria-hidden />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-soft">
               Live database
             </span>
           </span>
@@ -312,20 +356,20 @@ export function AppShell({
             aria-label={
               unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"
             }
-            className="relative flex h-11 w-11 items-center justify-center rounded-[4px] text-moss transition-colors duration-150 hover:bg-sage/50 hover:text-forest"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-moss transition-colors duration-150 hover:bg-sage/60 hover:text-forest"
           >
             <Bell className="h-5 w-5" aria-hidden />
             {unreadCount > 0 ? (
-              <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-pulse px-1 font-mono text-[9px] font-bold text-evergreen">
+              <span key={unreadCount} className="cp-pop absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-pulse px-1 font-mono text-[9px] font-bold text-paper">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             ) : null}
           </Link>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-sage/50 font-mono text-[11px] font-semibold text-forest">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-forest font-mono text-[11px] font-semibold text-paper">
             {initials}
           </span>
         </header>
-        <main className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">{children}</main>
+        <main className="mx-auto w-full max-w-[1400px] px-4 pb-12 pt-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

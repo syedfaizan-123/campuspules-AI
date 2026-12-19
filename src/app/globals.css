@@ -1,50 +1,74 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-urbanist), "Avenir Next", "Avenir", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-forest: #173d32;
-  --color-evergreen: #102c25;
-  --color-ivory: #f6f5f0;
-  --color-paper: #ffffff;
-  --color-sage: #dce8de;
-  --color-moss: #73877a;
-  --color-ink-soft: #4f635a;
-  --color-pulse: #e9a15b;
-  --color-sun: #f1d78b;
-  --color-alert: #c65b52;
-  --color-line: #e7e6df;
+  /* Corbel "mono" palette: warm neutral canvas, ink text, soft glass wells. */
+  --color-forest: #121212;
+  --color-evergreen: #121212;
+  --color-ivory: #efefed;
+  --color-paper: #fcfcfb;
+  --color-sage: #e4e4e1;
+  --color-moss: #636360;
+  --color-ink-soft: #4f4f4c;
+  --color-pulse: #121212;
+  --color-sun: #e2e2de;
+  --color-alert: #b1412a;
+  --color-line: rgba(17, 17, 17, 0.09);
 
-  --color-rail: #f6f5f0;
-  --color-rail-muted: #a9bcae;
-  --color-rail-accent: #f1d78b;
-  --color-scrim: #102c25;
+  --color-rail: #f6f6f4;
+  --color-rail-muted: #a9a9a5;
+  --color-rail-accent: #ffffff;
+  --color-scrim: #121212;
 }
 
 :root {
   color-scheme: light;
+
+  --cp-rim: rgba(255, 255, 255, 0.8);
+  --cp-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 22px 44px -30px rgba(0, 0, 0, 0.22);
+  --cp-shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --cp-mesh-a: #e1e1de;
+  --cp-mesh-b: #f9f9f7;
+  --cp-mesh-c: #e6e6e3;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-forest: #f3f1e9;
-  --color-evergreen: #eceae1;
-  --color-ivory: #0a1f18;
-  --color-paper: #122d24;
-  --color-sage: #2b4e40;
-  --color-moss: #a6bcae;
-  --color-ink-soft: #c2d0c5;
-  --color-pulse: #f0a960;
-  --color-sun: #f1d78b;
-  --color-alert: #e58a7f;
-  --color-line: #305044;
+  --color-forest: #ededeb;
+  --color-evergreen: #161616;
+  --color-ivory: #0b0b0b;
+  --color-paper: #1a1a1a;
+  --color-sage: #242424;
+  --color-moss: #8e8e8a;
+  --color-ink-soft: #a9a9a5;
+  --color-pulse: #ededeb;
+  --color-sun: #2e2e2e;
+  --color-alert: #f2937c;
+  --color-line: rgba(255, 255, 255, 0.085);
 
-  --color-rail: #173d32;
-  --color-rail-muted: #4f635a;
-  --color-rail-accent: #8a5a22;
-  --color-scrim: #06150f;
+  --color-rail: #ededeb;
+  --color-rail-muted: #8e8e8a;
+  --color-rail-accent: #ffffff;
+  --color-scrim: #000000;
+
+  --cp-rim: rgba(255, 255, 255, 0.075);
+  --cp-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 48px -30px rgba(0, 0, 0, 0.8);
+  --cp-shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --cp-mesh-a: rgba(255, 255, 255, 0.05);
+  --cp-mesh-b: rgba(255, 255, 255, 0.025);
+  --cp-mesh-c: rgba(255, 255, 255, 0.035);
+}
+
+@layer components {
+  .cp-pane {
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--color-paper) 64%, transparent);
+    box-shadow: inset 0 0 0 1px var(--cp-rim), var(--cp-shadow);
+    backdrop-filter: blur(18px);
+  }
 }
 
 html,
@@ -53,34 +77,52 @@ body {
 }
 
 body {
-  background: var(--color-ivory);
+  background-color: var(--color-ivory);
+  background-image:
+    radial-gradient(60vmax 60vmax at 8% 8%, var(--cp-mesh-a), transparent 62%),
+    radial-gradient(64vmax 64vmax at 92% 94%, var(--cp-mesh-b), transparent 60%),
+    radial-gradient(42vmax 42vmax at 86% 8%, var(--cp-mesh-c), transparent 60%);
+  background-attachment: fixed;
   color: var(--color-forest);
   font-family: var(--font-sans);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 
+/* Glass form controls, matching Corbel's 14px rounded translucent fields. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]):not(.cb *),
+select:not(.cb *),
+textarea:not(.cb *) {
+  border-radius: 14px;
+  background-color: color-mix(in srgb, var(--color-paper) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  backdrop-filter: blur(14px);
+}
+
 :focus-visible {
-  outline: 2px solid var(--color-pulse);
+  outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--color-sage);
-  color: var(--color-evergreen);
+  background: var(--color-forest);
+  color: var(--color-paper);
 }
 
 .campus-grid {
   background-image:
-    linear-gradient(to right, rgba(23, 61, 50, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 61, 50, 0.055) 1px, transparent 1px);
+    linear-gradient(to right, rgba(17, 17, 17, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.055) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 [data-theme="dark"] .campus-grid {
   background-image:
-    linear-gradient(to right, rgba(243, 241, 233, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(243, 241, 233, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
 }
 
 .live-dot {
@@ -91,12 +133,72 @@ body {
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgba(233, 161, 91, 0.45);
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
   }
   50% {
     opacity: 0.75;
-    box-shadow: 0 0 0 5px rgba(233, 161, 91, 0);
+    box-shadow: 0 0 0 5px transparent;
   }
+}
+
+/* Shared motion utilities. `backwards` fill only holds the from-state during the
+   delay, so finished elements keep no transform and hover/press CSS still works. */
+@keyframes cp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes cp-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cp-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes cp-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes cp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.cp-rise {
+  animation: cp-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--cp-delay, 0ms);
+}
+
+.cp-fade {
+  animation: cp-fade 0.25s ease-out backwards;
+  animation-delay: var(--cp-delay, 0ms);
+}
+
+.cp-pop {
+  animation: cp-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: var(--cp-delay, 0ms);
+}
+
+.cp-fill {
+  transform-origin: left;
+  animation: cp-fill 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--cp-delay, 0ms);
+}
+
+.cp-draw {
+  stroke-dasharray: 1;
+  animation: cp-draw 1.3s cubic-bezier(0.22, 1, 0.36, 1) 0.25s backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -104,8 +206,10 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
 }

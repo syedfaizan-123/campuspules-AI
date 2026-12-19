@@ -15,6 +15,7 @@ import {
   getStaffStats,
   type IssueQuery,
 } from "@/lib/issues";
+import { riseDelay } from "@/lib/motion";
 import { requireRole } from "@/lib/session";
 
 function one(value: string | string[] | undefined) {
@@ -54,7 +55,7 @@ export default async function StaffPage({
       <PageHeading
         eyebrow={`${user.departmentName ?? "Maintenance"} workspace`}
         title="Work queue"
-        description={`Signed in as ${user.name} (${user.departmentName ?? "Maintenance"}). Only tasks assigned to you appear here — if an issue was assigned to another technician, use that demo account to work it.`}
+        description={`Signed in as ${user.name} (${user.departmentName ?? "Maintenance"}). Only tasks assigned to you appear here.`}
         aside={
           <Badge tone={stats.overdue > 0 ? "critical" : "info"}>
             {stats.overdue > 0 ? `${stats.overdue} overdue` : "On schedule"}
@@ -80,7 +81,7 @@ export default async function StaffPage({
             title="My tasks"
             description="Sorted by the queue. Open a task to see the report, photos and location."
             aside={
-              <span className="rounded-[3px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+              <span className="rounded-[12px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
                 {count} shown
               </span>
             }
@@ -124,8 +125,10 @@ export default async function StaffPage({
               />
             ) : (
               <div>
-                {typedIssues.map((issue: typeof issues[number]) => (
-                  <IssueCard key={issue.id} issue={issue} showReporter />
+                {typedIssues.map((issue: typeof issues[number], index) => (
+                  <div key={issue.id} className="cp-rise" style={riseDelay(index)}>
+                    <IssueCard issue={issue} showReporter />
+                  </div>
                 ))}
               </div>
             )}

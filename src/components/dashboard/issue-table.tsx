@@ -61,7 +61,7 @@ export function IssueTable({
           <CardTitle>{title}</CardTitle>
           {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
         </div>
-        <span className="rounded-[3px] border border-line bg-ivory px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+        <span className="rounded-[12px] border border-line bg-ivory px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
           {visible.length} of {issues.length}
         </span>
       </CardHeader>
@@ -75,17 +75,17 @@ export function IssueTable({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search ID, issue or location"
             aria-label="Search reports"
-            className="h-10 w-full rounded-[4px] border border-line bg-paper pl-9 pr-3 text-[13px] text-forest outline-none transition-colors duration-150 placeholder:text-moss hover:border-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
+            className="h-10 w-full rounded-[14px] border border-line bg-paper pl-9 pr-3 text-[13px] text-forest outline-none transition-colors duration-150 placeholder:text-moss hover:border-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
           />
         </div>
-        <div className="flex items-center gap-1 rounded-[4px] border border-line bg-ivory p-1" role="group" aria-label="Filter by status">
+        <div className="flex items-center gap-1 rounded-[14px] border border-line bg-ivory p-1" role="group" aria-label="Filter by status">
           {tabs.map((tab) => (
             <button
               key={tab.value}
               type="button"
               onClick={() => setFilter(tab.value)}
               aria-pressed={filter === tab.value}
-              className={`min-h-10 cursor-pointer rounded-[3px] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors duration-150 ${
+              className={`min-h-10 cursor-pointer rounded-[12px] px-3 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors duration-150 ${
                 filter === tab.value
                   ? "bg-forest text-paper"
                   : "text-ink-soft hover:bg-sage/60 hover:text-forest"
@@ -102,7 +102,7 @@ export function IssueTable({
               setQuery("");
               setFilter("ALL");
             }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-[3px] px-2 py-1 text-xs text-ink-soft transition-colors duration-150 hover:bg-ivory hover:text-forest"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-[12px] px-2 py-1 text-xs text-ink-soft transition-colors duration-150 hover:bg-ivory hover:text-forest"
           >
             <X className="h-3 w-3" /> Clear
           </button>

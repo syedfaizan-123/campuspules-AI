@@ -20,6 +20,13 @@ export function formatDateTime(value: Date | string) {
   return dateTimeFormatter.format(new Date(value));
 }
 
+// Floor is free text ("Ground", "2nd floor"), so avoid "2nd floor floor".
+export function formatFloor(floor: string | null | undefined) {
+  const value = floor?.trim();
+  if (!value) return null;
+  return /floor$/i.test(value) ? value : `${value} floor`;
+}
+
 export function initials(name: string) {
   return name
     .split(" ")

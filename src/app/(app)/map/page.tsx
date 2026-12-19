@@ -26,6 +26,8 @@ export default async function MapPage() {
     status: issue.status,
     priority: issue.priority,
     category: issue.category,
+    lat: issue.lat ?? issue.location?.lat ?? null,
+    lng: issue.lng ?? issue.location?.lng ?? null,
   }));
 
   return (
@@ -33,7 +35,7 @@ export default async function MapPage() {
       <PageHeading
         eyebrow="Spatial workspace"
         title="Campus map"
-        description="A schematic view of reported issues by building. Select any marker to inspect the report behind it."
+        description="An interactive map of reported issues at University BDT College of Engineering, Davangere. Select any marker to inspect the report behind it."
         aside={<Badge tone="info">Live database</Badge>}
       />
 
@@ -48,8 +50,8 @@ export default async function MapPage() {
             />
             <ol className="mt-3">
               {[
-                ["01", "Colour", "Orange/red markers are high or critical; forest is standard; moss is resolved."],
-                ["02", "Location", "Markers snap to the building recorded on the report, not invented coordinates."],
+                ["01", "Colour", "Red markers are high or critical; ink is standard; grey is resolved."],
+                ["02", "Location", "Markers use report coordinates when set; otherwise they use approximate building positions on campus."],
                 ["03", "Detail", "Select a marker for its complaint ID, priority and current status."],
               ].map(([number, label, text]) => (
                 <li key={number} className="flex gap-3 border-b border-line py-3">
@@ -64,8 +66,7 @@ export default async function MapPage() {
           </div>
           <p className="flex items-start gap-2 border-l-2 border-pulse bg-paper/60 px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
             <MapPinned className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden />
-            {scopeNote[user.role]} The map is schematic; exact latitude and longitude are only used
-            when an administrator configures them.
+            {scopeNote[user.role]} Building positions are approximate until exact latitude and longitude are configured.
           </p>
         </aside>
       </div>

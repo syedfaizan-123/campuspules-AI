@@ -69,22 +69,30 @@ export async function prepareImages(files: File[], max: number): Promise<Prepare
   return prepared;
 }
 
-export async function storeImages(issueId: string, images: PreparedImage[]): Promise<StoredImage[]> {
-  if (images.length === 0) return [];
-  const dir = path.join(ROOT, "issues", issueId);
+async function storeImage(folder: string, keyPrefix: string, image: PreparedImage): Promise<StoredImage> {
+  const dir = path.join(ROOT, folder);
   await mkdir(dir, { recursive: true });
 
+  const name = `${randomUUID()}.${image.ext}`;
+  await writeFile(path.join(dir, name), image.buffer, { flag: "wx" });
+  return {
+    storageKey: `${keyPrefix}/${name}`,
+    mimeType: image.mimeType,
+    size: image.size,
+  };
+}
+
+export async function storeImages(issueId: string, images: PreparedImage[]): Promise<StoredImage[]> {
+  if (images.length === 0) return [];
   const stored: StoredImage[] = [];
   for (const image of images) {
-    const name = `${randomUUID()}.${image.ext}`;
-    await writeFile(path.join(dir, name), image.buffer, { flag: "wx" });
-    stored.push({
-      storageKey: `issues/${issueId}/${name}`,
-      mimeType: image.mimeType,
-      size: image.size,
-    });
+    stored.push(await storeImage(`issues/${issueId}`, `issues/${issueId}`, image));
   }
   return stored;
+}
+
+export async function storeLostItemImage(lostItemId: string, image: PreparedImage): Promise<StoredImage> {
+  return storeImage(`lost-items/${lostItemId}`, `lost-items/${lostItemId}`, image);
 }
 
 export async function removeIssueUploads(issueId: string) {
@@ -102,8 +110,8 @@ export async function removeStoredImages(images: StoredImage[]) {
 }
 
 export function resolveUploadPath(storageKey: string) {
-  // Issue ids are cuids and stored files use UUID names, so accept both shapes.
-  if (!/^issues\/[A-Za-z0-9_-]{10,64}\/[A-Za-z0-9_-]{10,64}\.(jpg|png|webp)$/.test(storageKey)) {
+  // Issue and lost-item ids are cuids and stored files use UUID names, so accept both shapes.
+  if (!/^(issues|lost-items)\/[A-Za-z0-9_-]{10,64}\/[A-Za-z0-9_-]{10,64}\.(jpg|png|webp)$/.test(storageKey)) {
     return null;
   }
   const resolved = path.resolve(ROOT, storageKey);

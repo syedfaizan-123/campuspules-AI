@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { statusLabel, type IssueStatus } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
+import { riseDelay } from "@/lib/motion";
 
 type TimelineUpdate = {
   id: string;
@@ -25,8 +26,8 @@ export function IssueTimeline({ updates }: { updates: TimelineUpdate[] }) {
 
   return (
     <ol className="relative ml-1 border-l border-line">
-      {updates.map((update) => (
-        <li key={update.id} className="relative pb-6 pl-5 last:pb-1">
+      {updates.map((update, index) => (
+        <li key={update.id} className="cp-rise relative pb-6 pl-5 last:pb-1" style={riseDelay(index)}>
           <span
             className={`absolute -left-[4.5px] top-1.5 h-2 w-2 rounded-full border ${
               update.isInternal

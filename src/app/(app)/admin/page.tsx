@@ -17,6 +17,7 @@ import {
   getIssues,
   type IssueQuery,
 } from "@/lib/issues";
+import { riseDelay } from "@/lib/motion";
 import { requireRole } from "@/lib/session";
 
 function one(value: string | string[] | undefined) {
@@ -97,7 +98,7 @@ export default async function AdminPage({
             title="Reports"
             description="Search by title, description, ID or place. Use the views to focus on the next decision."
             aside={
-              <span className="rounded-[3px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+              <span className="rounded-[12px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
                 {count} shown
               </span>
             }
@@ -119,8 +120,11 @@ export default async function AdminPage({
               }}
               views={[
                 { value: "all", label: "All", count: stats.total },
-                { value: "new", label: "New", count: byStatus.REPORTED ?? 0 },
-                { value: "review", label: "In review", count: byStatus.UNDER_REVIEW ?? 0 },
+                {
+                  value: "pending",
+                  label: "Pending approval",
+                  count: (byStatus.REPORTED ?? 0) + (byStatus.UNDER_REVIEW ?? 0),
+                },
                 { value: "high", label: "High priority", count: stats.highPriority },
                 { value: "approved", label: "To assign", count: byStatus.APPROVED ?? 0 },
                 { value: "assigned", label: "Assigned", count: byStatus.ASSIGNED ?? 0 },
@@ -130,6 +134,7 @@ export default async function AdminPage({
                   count: (byStatus.ASSIGNED ?? 0) + (byStatus.IN_PROGRESS ?? 0) + (byStatus.ON_HOLD ?? 0),
                 },
                 { value: "resolved", label: "Resolved", count: byStatus.RESOLVED ?? 0 },
+                { value: "rejected", label: "Rejected", count: byStatus.REJECTED ?? 0 },
               ]}
             />
 
@@ -152,8 +157,10 @@ export default async function AdminPage({
               />
             ) : (
               <div>
-                {typedIssues.map((issue: typeof issues[number]) => (
-                  <IssueCard key={issue.id} issue={issue} showReporter showAssignee />
+                {typedIssues.map((issue: typeof issues[number], index) => (
+                  <div key={issue.id} className="cp-rise" style={riseDelay(index)}>
+                    <IssueCard issue={issue} showReporter showAssignee />
+                  </div>
                 ))}
               </div>
             )}
@@ -167,7 +174,7 @@ export default async function AdminPage({
               {categoryRows.length === 0 ? (
                 <li className="text-[12px] text-ink-soft">No active reports right now.</li>
               ) : (
-                categoryRows.map((row) => (
+                categoryRows.map((row, index) => (
                   <li key={row.category}>
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="text-[12px] font-medium text-forest">
@@ -177,8 +184,8 @@ export default async function AdminPage({
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-ivory">
                       <div
-                        className="h-1.5 rounded-full bg-forest"
-                        style={{ width: `${Math.max(6, (row.value / maxCategory) * 100)}%` }}
+                        className="h-1.5 rounded-full bg-forest cp-fill"
+                        style={{ width: `${Math.max(6, (row.value / maxCategory) * 100)}%`, ...riseDelay(index + 1) }}
                       />
                     </div>
                   </li>
@@ -193,7 +200,7 @@ export default async function AdminPage({
               {stats.byBuilding.length === 0 ? (
                 <li className="text-[12px] text-ink-soft">No active reports right now.</li>
               ) : (
-                stats.byBuilding.map((row: { building: string; count: number }) => (
+                stats.byBuilding.map((row: { building: string; count: number }, index) => (
                   <li key={row.building}>
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="truncate text-[12px] font-medium text-forest">{row.building}</span>
@@ -201,8 +208,8 @@ export default async function AdminPage({
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-ivory">
                       <div
-                        className="h-1.5 rounded-full bg-pulse"
-                        style={{ width: `${Math.max(6, (row.count / maxBuilding) * 100)}%` }}
+                        className="h-1.5 rounded-full bg-pulse cp-fill"
+                        style={{ width: `${Math.max(6, (row.count / maxBuilding) * 100)}%`, ...riseDelay(index + 1) }}
                       />
                     </div>
                   </li>
@@ -212,7 +219,7 @@ export default async function AdminPage({
           </div>
 
           <div className="flex items-start gap-2 border-l-2 border-pulse bg-paper px-4 py-3 text-[12px] leading-relaxed text-ink-soft">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#7a4a19]" aria-hidden />
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden />
             High-priority counts include high and critical reports that are not yet resolved or
             rejected.
           </div>

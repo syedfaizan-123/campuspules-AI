@@ -18,6 +18,7 @@ import {
   markNotificationReadAction,
 } from "@/app/actions/notifications";
 import { formatDateTime } from "@/lib/format";
+import { riseDelay } from "@/lib/motion";
 import { getNotifications, getUnreadCount } from "@/lib/notifications";
 import { requireUser } from "@/lib/session";
 
@@ -53,14 +54,14 @@ export default async function NotificationsPage() {
             <form action={markAllNotificationsReadAction}>
               <button
                 type="submit"
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[4px] border border-line bg-paper px-3 text-[12px] font-medium text-forest transition-colors duration-150 hover:bg-sage/40"
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-[14px] border border-line bg-paper px-3 text-[12px] font-medium text-forest transition-colors duration-150 hover:bg-sage/40"
               >
                 <CheckCheck className="h-4 w-4" aria-hidden />
                 Mark all read ({unread})
               </button>
             </form>
           ) : (
-            <span className="inline-flex h-11 items-center rounded-[4px] border border-line bg-paper px-3 font-mono text-[10px] uppercase tracking-[0.12em] text-moss">
+            <span className="inline-flex h-11 items-center rounded-[14px] border border-line bg-paper px-3 font-mono text-[10px] uppercase tracking-[0.12em] text-moss">
               All caught up
             </span>
           )
@@ -74,7 +75,7 @@ export default async function NotificationsPage() {
           title="Recent updates"
           description="Open an item to see the report behind it."
           aside={
-            <span className="rounded-[3px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
+            <span className="rounded-[12px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
               {notifications.length} total
             </span>
           }
@@ -89,20 +90,21 @@ export default async function NotificationsPage() {
             />
           ) : (
             <ul className="divide-y divide-line">
-              {notifications.map((notification: typeof notifications[number]) => {
+              {notifications.map((notification, index) => {
                 const Icon = icons[notification.type] ?? Bell;
                 const unreadItem = !notification.readAt;
                 return (
                   <li
                     key={notification.id}
-                    className={`flex gap-3 px-4 py-4 sm:px-5 ${
+                    className={`flex gap-3 px-4 py-4 sm:px-5 cp-rise ${
                       unreadItem ? "bg-sage/20" : ""
                     }`}
+                    style={riseDelay(index)}
                   >
                     <span
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
                         unreadItem
-                          ? "border-pulse/60 bg-pulse/15 text-[#7a4a19]"
+                          ? "border-pulse/60 bg-pulse/15 text-ink-soft"
                           : "border-line bg-ivory text-moss"
                       }`}
                     >
@@ -122,7 +124,7 @@ export default async function NotificationsPage() {
                           <p className="text-[13px] font-semibold text-forest">{notification.title}</p>
                         )}
                         {unreadItem ? (
-                          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#7a4a19]">
+                          <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-ink-soft">
                             Unread
                           </span>
                         ) : null}
@@ -138,7 +140,7 @@ export default async function NotificationsPage() {
                         <input type="hidden" name="id" value={notification.id} />
                         <button
                           type="submit"
-                          className="inline-flex h-10 cursor-pointer items-center rounded-[4px] px-2 text-[11px] font-medium text-ink-soft transition-colors duration-150 hover:bg-ivory hover:text-forest"
+                          className="inline-flex h-10 cursor-pointer items-center rounded-[14px] px-2 text-[11px] font-medium text-ink-soft transition-colors duration-150 hover:bg-ivory hover:text-forest"
                         >
                           Mark read
                         </button>

@@ -53,7 +53,7 @@ export function ReportFlow() {
   }
 
   return (
-    <div className="rounded-md border border-line bg-paper">
+    <div className="rounded-[22px] border border-line bg-paper">
       <ol className="grid grid-cols-5 gap-1 border-b border-line px-4 py-4 sm:px-6" aria-label="Report progress">
         {steps.map((label, index) => (
           <li
@@ -84,7 +84,7 @@ export function ReportFlow() {
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-forest">Show us what you see</h2>
             <p className="mt-1 text-sm text-ink-soft">A clear photo helps the team understand the issue faster.</p>
-            <label className="mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed border-moss bg-ivory/60 px-5 py-10 text-center transition-colors duration-150 hover:border-forest hover:bg-sage/30">
+            <label className="mt-5 flex cursor-pointer flex-col items-center gap-2 rounded-[22px] border border-dashed border-moss bg-ivory/60 px-5 py-10 text-center transition-colors duration-150 hover:border-forest hover:bg-sage/30">
               <UploadCloud className="h-7 w-7 text-forest" aria-hidden />
               <span className="text-sm font-medium text-forest">{photo || "Choose a photo"}</span>
               <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-moss">JPG or PNG · demo preview</span>
@@ -112,7 +112,7 @@ export function ReportFlow() {
               onChange={(event) => setDescription(event.target.value)}
               rows={4}
               placeholder="e.g. Water dripping from the ceiling near the library stairwell since this morning"
-              className="mt-2 w-full rounded-[4px] border border-line bg-paper p-3 text-sm text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
+              className="mt-2 w-full rounded-[14px] border border-line bg-paper p-3 text-sm text-forest outline-none placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
             />
             <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.12em] text-moss">Category</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -122,7 +122,7 @@ export function ReportFlow() {
                   type="button"
                   onClick={() => setCategory(value)}
                   aria-pressed={category === value}
-                  className={`cursor-pointer rounded-[3px] border px-3 py-1.5 text-xs transition-colors duration-150 ${
+                  className={`cursor-pointer rounded-[12px] border px-3 py-1.5 text-xs transition-colors duration-150 ${
                     category === value
                       ? "border-forest bg-forest text-paper"
                       : "border-line bg-paper text-ink-soft hover:border-moss hover:text-forest"
@@ -146,7 +146,7 @@ export function ReportFlow() {
               id="issue-location"
               value={location}
               onChange={(event) => setLocation(event.target.value)}
-              className="mt-2 h-11 w-full cursor-pointer rounded-[4px] border border-line bg-paper px-3 text-sm text-forest outline-none focus:border-forest focus:ring-2 focus:ring-pulse/30"
+              className="mt-2 h-11 w-full cursor-pointer rounded-[14px] border border-line bg-paper px-3 text-sm text-forest outline-none focus:border-forest focus:ring-2 focus:ring-pulse/30"
             >
               <option value="">Select a location</option>
               {locations.map((value) => (
@@ -164,11 +164,11 @@ export function ReportFlow() {
             </h2>
             <p className="mt-1 text-sm text-ink-soft">Rule-based preview from your text. Live AI classification arrives with the reporting service.</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-[4px] border border-line bg-ivory p-4">
+              <div className="rounded-[14px] border border-line bg-ivory p-4">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-moss">Suggested category</p>
                 <p className="mt-2 text-sm font-semibold text-forest">{suggestedCategory}</p>
               </div>
-              <div className="rounded-[4px] border border-line bg-ivory p-4">
+              <div className="rounded-[14px] border border-line bg-ivory p-4">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-moss">Suggested priority</p>
                 <Badge tone={suggestedPriority === "HIGH" ? "high" : "neutral"} className="mt-2">{suggestedPriority}</Badge>
               </div>
@@ -200,7 +200,7 @@ export function ReportFlow() {
         ) : null}
 
         <div aria-live="polite">
-          {error ? <p className="mt-5 rounded-[4px] border border-alert/40 bg-alert/10 px-3 py-2 text-xs text-[#963a33]">{error}</p> : null}
+          {error ? <p className="mt-5 rounded-[14px] border border-alert/40 bg-alert/10 px-3 py-2 text-xs text-alert">{error}</p> : null}
         </div>
       </div>
 

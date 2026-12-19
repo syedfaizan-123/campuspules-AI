@@ -33,7 +33,8 @@ export async function GET(
       headers: {
         "Content-Type": image.mimeType,
         "Content-Length": String(file.byteLength),
-        "Cache-Control": "private, max-age=3600",
+        // Role-scoped images must not linger in a shared browser cache after sign-out.
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     });

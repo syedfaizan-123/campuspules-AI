@@ -1,21 +1,72 @@
-import { ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, CirclePlus } from "lucide-react";
 
 import { LostFoundBrowser } from "@/components/dashboard/lost-found-browser";
-import { LostFoundImageBoard } from "@/components/dashboard/lost-found-image-board";
 import { PageHeading } from "@/components/dashboard/page-heading";
-import { Badge } from "@/components/ui/badge";
+import type { LostItemView } from "@/lib/lost-found";
+import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/session";
 
-export default function LostFoundPage() {
+export default async function LostFoundPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await requireUser();
+  const search = await searchParams;
+
+  const rows = await prisma.lostItem.findMany({
+    orderBy: { createdAt: "desc" },
+    include: { user: { select: { name: true } } },
+  });
+  const items: LostItemView[] = rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    description: row.description,
+    imageUrl: row.imageUrl,
+    lastSeenLocation: row.lastSeenLocation,
+    ownerName: row.ownerName ?? row.user.name,
+    dateLost: row.dateLost,
+    status: row.status,
+    createdAt: row.createdAt,
+  }));
+
+  const posted = search.posted === "1";
+
   return (
     <div className="space-y-8">
+      {posted ? (
+        <div
+          role="status"
+          className="cp-rise flex items-start gap-3 border border-forest/30 bg-sage/40 px-4 py-3"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
+          <div>
+            <p className="text-[13px] font-semibold text-forest">Lost item posted</p>
+            <p className="mt-0.5 text-[12px] text-ink-soft">
+              Your item is now in the live lost &amp; found list.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <PageHeading
-        eyebrow="Discovery workspace"
-        title="Lost & found"
-        description="Browse what the campus has lost and found, preview item photos, and see why possible matches were suggested."
-        aside={<Badge tone="neutral"><ShieldCheck className="mr-1 inline h-3 w-3" aria-hidden />Private by design</Badge>}
+        eyebrow="Lost & found"
+        title="Lost items"
+        description="Every lost item posted by the campus community, read live from the database. Search by name, category, place or owner."
+        aside={
+          <Link
+            href="/lost-found/new"
+            className="inline-flex h-11 items-center gap-2 rounded-[14px] bg-forest px-4 text-sm font-medium text-paper transition-colors duration-150 hover:bg-forest/90"
+          >
+            <CirclePlus className="h-4 w-4" aria-hidden />
+            Post a lost item
+          </Link>
+        }
       />
-      <LostFoundImageBoard />
-      <LostFoundBrowser />
+
+      <LostFoundBrowser items={items} />
     </div>
   );
 }

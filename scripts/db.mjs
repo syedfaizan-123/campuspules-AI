@@ -1,10 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+
 import EmbeddedPostgres from "embedded-postgres";
 
 // Local-only PostgreSQL for development. Production uses a managed DATABASE_URL.
-const databaseDir = ".pgdata";
+const dataDir = path.resolve(".pgdata");
+const pidFile = path.join(dataDir, "postmaster.pid");
+
 const pg = new EmbeddedPostgres({
-  databaseDir,
+  databaseDir: ".pgdata",
   user: "postgres",
   password: "postgres",
   port: 55432,
@@ -16,12 +20,34 @@ const pg = new EmbeddedPostgres({
   },
 });
 
-// initdb must only run once per data directory. It fails when .pgdata already
-// contains an initialized cluster, so keep existing data and just start it.
-if (!existsSync(`${databaseDir}/PG_VERSION`)) {
-  await pg.initialise();
+function runningPid() {
+  if (!existsSync(pidFile)) return null;
+  const pid = Number(readFileSync(pidFile, "utf8").split(/\r?\n/)[0]);
+  if (!Number.isInteger(pid) || pid <= 0) {
+    rmSync(pidFile, { force: true });
+    return null;
+  }
+  try {
+    process.kill(pid, 0);
+    return pid;
+  } catch (error) {
+    if (error.code === "EPERM") return pid;
+    // Stale pid file left behind by an interrupted run.
+    rmSync(pidFile, { force: true });
+    return null;
+  }
 }
-await pg.start();
+
+const alreadyRunning = runningPid();
+if (alreadyRunning) {
+  console.log(`Reusing PostgreSQL already running on port 55432 (PID ${alreadyRunning}).`);
+} else {
+  // initdb refuses to run against a directory that is already initialised.
+  if (!existsSync(path.join(dataDir, "PG_VERSION"))) {
+    await pg.initialise();
+  }
+  await pg.start();
+}
 
 try {
   await pg.createDatabase("campuspulse");
@@ -37,7 +63,7 @@ let stopping = false;
 async function stop() {
   if (stopping) return;
   stopping = true;
-  await pg.stop().catch(() => {});
+  if (!alreadyRunning) await pg.stop().catch(() => {});
   process.exit(0);
 }
 process.on("SIGINT", stop);

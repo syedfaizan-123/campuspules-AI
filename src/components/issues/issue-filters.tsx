@@ -13,7 +13,7 @@ import {
 import type { IssueQuery } from "@/lib/issues";
 
 const fieldClass =
-  "h-11 w-full rounded-[4px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "h-11 w-full rounded-[14px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 focus:border-forest focus:ring-2 focus:ring-pulse/30";
 
 export function IssueFilters({
   basePath,
@@ -204,7 +204,7 @@ export function IssueFilters({
         </Button>
         <Link
           href={clearHref}
-          className="inline-flex h-10 items-center rounded-[4px] px-3 text-xs font-medium text-ink-soft transition-colors duration-150 hover:bg-sage/40 hover:text-forest"
+          className="inline-flex h-10 items-center rounded-[14px] px-3 text-xs font-medium text-ink-soft transition-colors duration-150 hover:bg-sage/40 hover:text-forest"
         >
           Clear
         </Link>

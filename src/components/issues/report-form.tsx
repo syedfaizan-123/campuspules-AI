@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { CATEGORY_META, ISSUE_CATEGORIES } from "@/lib/domain";
 
 const fieldClass =
-  "h-11 w-full rounded-[4px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "h-11 w-full rounded-[14px] border border-line bg-paper px-3 text-sm text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
 const labelClass =
   "mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-moss";
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-[11px] font-medium text-[#963a33]">{message}</p>;
+  return <p className="mt-1 text-[11px] font-medium text-alert">{message}</p>;
 }
 
 export function ReportForm({ buildings }: { buildings: string[] }) {
@@ -60,7 +60,7 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
       {state.error ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[4px] border border-alert/40 bg-alert/10 px-3 py-2.5 text-[13px] text-[#963a33]"
+          className="cp-rise flex items-start gap-2 rounded-[14px] border border-alert/40 bg-alert/10 px-3 py-2.5 text-[13px] text-alert"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>{state.error}</span>
@@ -104,7 +104,7 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
             maxLength={2000}
             rows={5}
             placeholder="Describe the problem, how long it has been there, and anything that makes it urgent."
-            className="w-full rounded-[4px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
+            className="w-full rounded-[14px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30"
             aria-invalid={Boolean(fieldErrors.description)}
           />
           <div className="flex items-center justify-between">
@@ -164,7 +164,7 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
         {photos.length === 0 ? (
           <label
             htmlFor="photos"
-            className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-[4px] border border-dashed border-moss/60 bg-ivory px-4 py-5 text-center transition-colors duration-150 hover:border-forest hover:bg-sage/30"
+            className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-moss/60 bg-ivory px-4 py-5 text-center transition-colors duration-150 hover:border-forest hover:bg-sage/30"
           >
             <ImagePlus className="h-5 w-5 text-moss" aria-hidden />
             <span className="text-[13px] font-medium text-forest">Add photos</span>
@@ -174,13 +174,13 @@ export function ReportForm({ buildings }: { buildings: string[] }) {
           <div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {photos.map((photo) => (
-                <div key={photo.url} className="relative overflow-hidden rounded-[3px] border border-line">
+                <div key={photo.url} className="cp-pop relative overflow-hidden rounded-[12px] border border-line">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={photo.url} alt="" className="h-24 w-full object-cover" />
                   <button
                     type="button"
                     onClick={() => removePhoto(photo.url)}
-                    className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-evergreen/80 text-paper transition-colors duration-150 hover:bg-evergreen"
+                    className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-forest text-paper transition-colors duration-150 hover:bg-forest/90"
                     aria-label="Remove photo"
                   >
                     <X className="h-4 w-4" />

@@ -4,11 +4,11 @@ export type Tone = "neutral" | "info" | "success" | "warning" | "high" | "critic
 
 const tones: Record<Tone, string> = {
   neutral: "border-line bg-ivory text-ink-soft",
-  info: "border-sage bg-sage/50 text-forest",
-  success: "border-forest bg-forest text-paper",
-  warning: "border-sun bg-sun/25 text-[#6b5210]",
-  high: "border-pulse/60 bg-pulse/20 text-[#7a4a19]",
-  critical: "border-alert/40 bg-alert/10 text-[#963a33]",
+  info: "border-transparent bg-sage text-forest",
+  success: "border-transparent bg-forest text-paper",
+  warning: "border-line bg-sun text-ink-soft",
+  high: "border-transparent bg-[#d2d2cd] text-[#121212]",
+  critical: "border-alert/30 bg-alert/10 text-alert",
 };
 
 export function Badge({
@@ -18,7 +18,7 @@ export function Badge({
 }: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) {
   return (
     <span
-      className={`inline-flex items-center rounded-[3px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] whitespace-nowrap ${tones[tone]} ${className}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none whitespace-nowrap ${tones[tone]} ${className}`}
       {...props}
     />
   );

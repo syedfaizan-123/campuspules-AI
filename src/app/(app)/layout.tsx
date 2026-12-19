@@ -1,3 +1,4 @@
+import { MotionProvider } from "@/components/motion/motion-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { demoLoginsEnabled, isDemoEmail } from "@/lib/demo-mode";
 import { getUnreadCount } from "@/lib/notifications";
@@ -12,14 +13,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const demoSession = isDemoEmail(user.email);
 
   return (
-    <AppShell
-      user={user}
-      unreadCount={unreadCount}
-      demoEnabled={demoLoginsEnabled()}
-      demoSession={demoSession}
-      canReturnToAccount={demoSession && Boolean(returnAccount && returnAccount.id !== user.id)}
-    >
-      {children}
-    </AppShell>
+    <MotionProvider>
+      <AppShell
+        user={user}
+        unreadCount={unreadCount}
+        demoEnabled={demoLoginsEnabled()}
+        demoSession={demoSession}
+        canReturnToAccount={demoSession && Boolean(returnAccount && returnAccount.id !== user.id)}
+      >
+        {children}
+      </AppShell>
+    </MotionProvider>
   );
 }

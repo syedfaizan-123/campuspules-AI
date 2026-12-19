@@ -24,7 +24,7 @@ import { StaffIssueActions } from "@/components/issues/staff-actions";
 import { StatusStepper } from "@/components/issues/status-stepper";
 import { Badge, priorityTone, statusTone } from "@/components/ui/badge";
 import { STATUS_META, categoryLabel, priorityLabel, statusLabel, type IssueStatus } from "@/lib/domain";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatFloor } from "@/lib/format";
 import {
   getDepartments,
   getIssueForUser,
@@ -70,7 +70,7 @@ export default async function IssueDetailPage({
   const [departments, staff] =
     user.role === "ADMIN" ? await Promise.all([getDepartments(), getMaintenanceStaff()]) : [[], []];
 
-  const place = [issue.building, issue.area, issue.floor ? `${issue.floor} floor` : null, issue.room ? `Room ${issue.room}` : null]
+  const place = [issue.building, issue.area, issue.floor ? formatFloor(issue.floor) : null, issue.room ? `Room ${issue.room}` : null]
     .filter(Boolean)
     .join(" · ");
   const assignment = issue.assignments[0];
@@ -106,7 +106,7 @@ export default async function IssueDetailPage({
       <PageHeading
         eyebrow={issue.complaintId}
         title={issue.title}
-        description={`Reported ${formatDate(issue.createdAt)} by ${issue.reportedBy.name} · ${place}`}
+        description={`Reported ${formatDate(issue.createdAt)} by ${issue.reportedBy.name} (@${issue.reportedBy.username}) · ${place}`}
         aside={
           <div className="flex flex-wrap gap-2">
             <Badge tone={statusTone(issue.status)}>{statusLabel(issue.status)}</Badge>
@@ -118,7 +118,7 @@ export default async function IssueDetailPage({
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-8">
-          <section aria-labelledby="progress" className="border border-line bg-paper p-4 sm:p-5">
+          <section aria-labelledby="progress" className="border border-line bg-paper p-4 sm:p-5 cp-rise">
             <SectionHeading id="progress" eyebrow="Progress" title={STATUS_META[issue.status as IssueStatus].label} description={STATUS_META[issue.status as IssueStatus].description} />
             <div className="mt-5">
               <StatusStepper status={issue.status} />
@@ -142,7 +142,7 @@ export default async function IssueDetailPage({
 
           {issue.status === "REJECTED" && issue.rejectionReason ? (
             <section className="border-l-2 border-alert bg-alert/10 px-4 py-3" aria-label="Rejection reason">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-[#963a33]">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-alert">
                 <XCircle className="h-4 w-4" aria-hidden />
                 Rejection reason
               </p>
@@ -169,7 +169,7 @@ export default async function IssueDetailPage({
                 <MetaRow
                   icon={MapPin}
                   label="Floor / room"
-                  value={[issue.floor ? `${issue.floor} floor` : null, issue.room ? `Room ${issue.room}` : null]
+                  value={[issue.floor ? formatFloor(issue.floor) : null, issue.room ? `Room ${issue.room}` : null]
                     .filter(Boolean)
                     .join(" · ")}
                 />
@@ -233,8 +233,8 @@ export default async function IssueDetailPage({
               ) : null}
               {issue.safetyNote ? (
                 <div className="flex items-start gap-2 border-l-2 border-alert bg-alert/10 px-3 py-2 sm:col-span-2">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#963a33]" aria-hidden />
-                  <p className="text-[12px] leading-relaxed text-[#963a33]">{issue.safetyNote}</p>
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-alert" aria-hidden />
+                  <p className="text-[12px] leading-relaxed text-alert">{issue.safetyNote}</p>
                 </div>
               ) : null}
             </div>
@@ -349,7 +349,10 @@ export default async function IssueDetailPage({
               <MetaRow icon={CalendarClock} label="Reported" value={formatDateTime(issue.createdAt)} />
               <MetaRow icon={UserRound} label="Reported by" value={issue.reportedBy.name} />
               {user.role === "ADMIN" ? (
-                <MetaRow icon={UserRound} label="Student email" value={issue.reportedBy.email} />
+                <>
+                  <MetaRow icon={UserRound} label="Student username" value={`@${issue.reportedBy.username}`} />
+                  <MetaRow icon={UserRound} label="Student email" value={issue.reportedBy.email} />
+                </>
               ) : null}
               <MetaRow icon={Building2} label="Category" value={categoryLabel(issue.category)} />
               <MetaRow icon={ScanSearch} label="Priority" value={priorityLabel(issue.priority)} />

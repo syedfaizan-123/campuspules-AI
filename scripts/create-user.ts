@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 /**
  * Create a new user in the CampusPulse database.
- * Usage: npx tsx scripts/create-user.ts --email=user@example.com --name="User Name" --role=STUDENT --password=secret123
+ * Usage: npx tsx scripts/create-user.ts --email=user@example.com --name="User Name" --role=STUDENT --password=secret123 [--username=user]
  */
 
 import { PrismaClient } from "@prisma/client";
@@ -20,17 +20,21 @@ type Role = "STUDENT" | "ADMIN" | "MAINTENANCE";
 
 interface Args {
   email: string;
+  username?: string;
   name: string;
   role: Role;
   password: string;
   department?: string;
 }
 
+const USERNAME = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+
 function parseCliArgs(): Args {
   const { values, positionals } = parseArgs({
     args: process.argv.slice(2),
     options: {
       email: { type: "string", short: "e" },
+      username: { type: "string", short: "u" },
       name: { type: "string", short: "n" },
       role: { type: "string", short: "r" },
       password: { type: "string", short: "p" },
@@ -45,10 +49,11 @@ function parseCliArgs(): Args {
 Create a new CampusPulse user
 
 Usage:
-  npx tsx scripts/create-user.ts --email=user@example.com --name="User Name" --role=STUDENT --password=secret123 [--department=electrical]
+  npx tsx scripts/create-user.ts --email=user@example.com --name="User Name" --role=STUDENT --password=secret123 [--username=user] [--department=electrical]
 
 Options:
   -e, --email        User email (required)
+  -u, --username     Sign-in username (optional; derived from email when omitted)
   -n, --name         User full name (required)
   -r, --role         Role: STUDENT | ADMIN | MAINTENANCE (required)
   -p, --password     Password (required)
@@ -81,8 +86,15 @@ Options:
     console.warn("Warning: MAINTENANCE role should have a department. Use --department=<slug>");
   }
 
+  const username = values.username?.trim().toLowerCase();
+  if (username && !USERNAME.test(username)) {
+    console.error("Invalid username. Use 3-30 lowercase letters, numbers, dots, dashes or underscores.");
+    process.exit(1);
+  }
+
   return {
-    email: values.email!,
+    email: values.email!.trim().toLowerCase(),
+    username,
     name: values.name!,
     role,
     password: values.password!,
@@ -108,16 +120,36 @@ async function main() {
   }
 
   // Check if user already exists
-  const existing = await prisma.user.findUnique({ where: { email: args.email } });
+  const existing = await prisma.user.findFirst({
+    where: { OR: [{ email: args.email }, ...(args.username ? [{ username: args.username }] : [])] },
+    select: { email: true, username: true },
+  });
   if (existing) {
-    console.error(`User with email "${args.email}" already exists.`);
+    console.error(
+      existing.email === args.email
+        ? `User with email "${args.email}" already exists.`
+        : `User with username "${args.username}" already exists.`,
+    );
     process.exit(1);
+  }
+
+  // Derive a valid, unused username from the email local part when omitted.
+  let username = args.username;
+  if (!username) {
+    const base = (args.email.split("@")[0] ?? "").replace(/[^a-z0-9._-]/g, "").slice(0, 30) || "user";
+    username = base;
+    let suffix = 1;
+    while (await prisma.user.findUnique({ where: { username }, select: { id: true } })) {
+      suffix += 1;
+      username = `${base.slice(0, 30 - String(suffix).length)}${suffix}`;
+    }
   }
 
   // Create user
   const user = await prisma.user.create({
     data: {
       name: args.name,
+      username,
       email: args.email,
       role: args.role,
       passwordHash: hashPassword(args.password),
@@ -129,6 +161,7 @@ async function main() {
   console.log(`✓ User created successfully!`);
   console.log(`  ID: ${user.id}`);
   console.log(`  Name: ${user.name}`);
+  console.log(`  Username: ${user.username}`);
   console.log(`  Email: ${user.email}`);
   console.log(`  Role: ${user.role}`);
   console.log(`  Department: ${user.departmentId ? departmentId : "none"}`);

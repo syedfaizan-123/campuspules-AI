@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 
 const areaClass =
-  "w-full rounded-[4px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
+  "w-full rounded-[14px] border border-line bg-paper px-3 py-2.5 text-sm leading-relaxed text-forest outline-none transition-colors duration-150 placeholder:text-moss focus:border-forest focus:ring-2 focus:ring-pulse/30";
 const labelClass =
   "mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss";
 
@@ -27,9 +27,9 @@ function Feedback({ state }: { state: ActionState }) {
   return (
     <p
       role={error ? "alert" : "status"}
-      className={`flex items-start gap-2 rounded-[4px] border px-3 py-2 text-[12px] ${
+      className={`flex items-start gap-2 rounded-[14px] border px-3 py-2 text-[12px] ${
         error
-          ? "border-alert/40 bg-alert/10 text-[#963a33]"
+          ? "border-alert/40 bg-alert/10 text-alert"
           : "border-forest/30 bg-sage/40 text-forest"
       }`}
     >
@@ -171,7 +171,7 @@ export function StaffIssueActions({
             </label>
             <label
               htmlFor="completion-photos"
-              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[4px] border border-dashed border-moss/60 bg-ivory px-3 text-[12px] text-ink-soft transition-colors duration-150 hover:border-forest hover:bg-sage/30"
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-[14px] border border-dashed border-moss/60 bg-ivory px-3 text-[12px] text-ink-soft transition-colors duration-150 hover:border-forest hover:bg-sage/30"
             >
               <ImagePlus className="h-4 w-4 text-moss" aria-hidden />
               Attach photos of the finished work
