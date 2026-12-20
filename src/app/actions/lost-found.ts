@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ItemCategory } from "@prisma/client";
 
-import { ITEM_CATEGORIES } from "@/lib/lost-found";
+import { foundItemReportHref, ITEM_CATEGORIES } from "@/lib/lost-found";
 import { MATCH_THRESHOLD, scoreLostFoundMatch, type MatchSide } from "@/lib/lost-found-matching";
 import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -71,6 +71,20 @@ function dateField(label: string) {
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().or(z.literal(""));
 
+const ownerPhoneSchema = z
+  .string()
+  .trim()
+  .min(7, "Add a phone number the finder can call.")
+  .max(20, "Keep the phone number under 20 characters.")
+  .regex(/^[0-9+()\-\s.]+$/, "Enter a valid phone number.")
+  .refine(
+    (value) => {
+      const digits = value.match(/\d/g)?.length ?? 0;
+      return digits >= 7 && digits <= 15;
+    },
+    "Enter a valid phone number with 7–15 digits.",
+  );
+
 const createSchema = z.object({
   name: z
     .string()
@@ -95,19 +109,7 @@ const createSchema = z.object({
     .trim()
     .min(2, "Add the owner's name.")
     .max(120, "Keep the owner's name under 120 characters."),
-  ownerPhone: z
-    .string()
-    .trim()
-    .min(7, "Add a phone number the finder can call.")
-    .max(20, "Keep the phone number under 20 characters.")
-    .regex(/^[0-9+()\-\s.]+$/, "Enter a valid phone number.")
-    .refine(
-      (value) => {
-        const digits = value.match(/\d/g)?.length ?? 0;
-        return digits >= 7 && digits <= 15;
-      },
-      "Enter a valid phone number with 7–15 digits.",
-    ),
+  ownerPhone: ownerPhoneSchema,
   dateLost: dateField("lost"),
 });
 
@@ -257,6 +259,41 @@ export async function createLostItemAction(
   redirect("/lost-found?posted=1");
 }
 
+export async function updateLostItemPhoneAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getSession();
+  if (!user) return fail("Your session expired. Sign in again.");
+
+  const parsed = z
+    .object({
+      lostItemId: z.string().trim().min(1, "Lost item not found."),
+      ownerPhone: ownerPhoneSchema,
+    })
+    .safeParse({
+      lostItemId: text(formData, "lostItemId"),
+      ownerPhone: text(formData, "ownerPhone"),
+    });
+  if (!parsed.success) return fieldErrors(parsed.error);
+
+  try {
+    const updated = await prisma.lostItem.updateMany({
+      where: { id: parsed.data.lostItemId, userId: user.id },
+      data: { ownerPhone: parsed.data.ownerPhone },
+    });
+    if (updated.count === 0) {
+      return fail("You can only update the phone number on your own lost item.");
+    }
+  } catch (error) {
+    console.error("updateLostItemPhoneAction failed", error);
+    return fail("The phone number could not be saved. Please try again.");
+  }
+
+  revalidatePath("/lost-found");
+  return { success: "Phone number updated. Finders can now contact you directly." };
+}
+
 const foundSchema = z.object({
   name: z
     .string()
@@ -351,17 +388,14 @@ export async function createFoundItemAction(
       }
 
       const linkedLostItemId = input.lostItemId || null;
-      let linkedLostOwnerId: string | null = null;
       if (linkedLostItemId) {
         const linked = await tx.lostItem.findUnique({
           where: { id: linkedLostItemId },
-          select: { id: true, userId: true },
+          select: { id: true },
         });
         if (!linked) {
           // A stale link must not block a valid found report.
           input.lostItemId = "";
-        } else {
-          linkedLostOwnerId = linked.userId;
         }
       }
 
@@ -394,7 +428,10 @@ export async function createFoundItemAction(
         hasImage: Boolean(photo),
       };
 
-      const matchedOwners = new Map<string, string>();
+      // Every active lost report in the same category is notified, regardless
+      // of how closely the descriptions match. Matching only helps explain the
+      // suggestion and must never gate or replace category notifications.
+      const sameCategoryOwners = new Map<string, string>();
       for (const lost of lostItems) {
         const result = scoreLostFoundMatch(
           {
@@ -412,7 +449,8 @@ export async function createFoundItemAction(
         );
 
         const isLinked = lost.id === linkedLostItemId;
-        if (result.score < MATCH_THRESHOLD && !isLinked) continue;
+        const isSameCategory = lost.category === input.category;
+        if (!isSameCategory && result.score < MATCH_THRESHOLD && !isLinked) continue;
 
         const reasons = isLinked
           ? [...result.reasons, "Finder reported this found item from the lost report"]
@@ -435,20 +473,34 @@ export async function createFoundItemAction(
             data: { status: "POTENTIAL_MATCH" },
           });
         }
-        matchedOwners.set(lost.userId, lost.name);
+
+        if (isSameCategory) {
+          sameCategoryOwners.set(lost.userId, lost.name);
+        }
       }
 
-      if (linkedLostOwnerId && !matchedOwners.has(linkedLostOwnerId)) {
-        matchedOwners.set(linkedLostOwnerId, input.name);
-      }
-
-      if (matchedOwners.size > 0) {
-        await notify(tx, [...matchedOwners.keys()], {
-          type: "POTENTIAL_MATCH",
-          title: `Possible match for ${input.name}`,
-          body: "A found item report may match your lost item. Open Lost & found to review it.",
-          link: "/lost-found",
+      const foundLink = foundItemReportHref(found.id);
+      const ownerIds = [...sameCategoryOwners.keys()];
+      if (ownerIds.length > 0) {
+        const alreadyNotified = await tx.notification.findMany({
+          where: {
+            userId: { in: ownerIds },
+            type: "POTENTIAL_MATCH",
+            link: foundLink,
+          },
+          select: { userId: true },
         });
+        const notifiedIds = new Set(alreadyNotified.map((notification) => notification.userId));
+        const recipients = ownerIds.filter((ownerId) => !notifiedIds.has(ownerId));
+
+        if (recipients.length > 0) {
+          await notify(tx, recipients, {
+            type: "POTENTIAL_MATCH",
+            title: "Possible Match Found!",
+            body: "Someone has reported finding an item in the same category as your lost item. Please check the found-item details and verify whether it belongs to you.",
+            link: foundLink,
+          });
+        }
       }
 
       const admins = await tx.user.findMany({

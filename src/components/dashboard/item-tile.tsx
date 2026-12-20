@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Badge, statusTone } from "@/components/ui/badge";
+import { LostItemPhoneForm } from "@/components/lost-found/lost-item-phone-form";
 import { formatDate } from "@/lib/format";
 import {
   itemCategoryLabel,
@@ -41,13 +42,20 @@ const actionClass =
 const primaryActionClass =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-forest px-4 text-[12px] font-semibold text-paper transition-colors duration-150 hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory";
 
-export function ItemTile({ item }: { item: LostItemView }) {
+export function ItemTile({
+  item,
+  currentUserId,
+}: {
+  item: LostItemView;
+  currentUserId: string;
+}) {
   const { icon: Icon, wash, iconTone } = visual[item.category] ?? {
     icon: Package,
     wash: "bg-sage/60",
     iconTone: "text-forest/80",
   };
   const src = lostItemImageSrc(item);
+  const isOwner = item.ownerId === currentUserId;
 
   return (
     <article className="group flex gap-4 border-t border-line py-4 first:border-t-0">
@@ -103,6 +111,9 @@ export function ItemTile({ item }: { item: LostItemView }) {
             Report to admin
           </Link>
         </div>
+        {isOwner ? (
+          <LostItemPhoneForm itemId={item.id} currentPhone={item.ownerPhone} />
+        ) : null}
       </div>
     </article>
   );

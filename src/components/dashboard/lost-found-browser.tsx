@@ -9,7 +9,13 @@ import { ItemTile } from "@/components/dashboard/item-tile";
 import { itemCategoryLabel, type LostItemView } from "@/lib/lost-found";
 import { riseDelay } from "@/lib/motion";
 
-export function LostFoundBrowser({ items }: { items: LostItemView[] }) {
+export function LostFoundBrowser({
+  items,
+  currentUserId,
+}: {
+  items: LostItemView[];
+  currentUserId: string;
+}) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
 
@@ -84,7 +90,7 @@ export function LostFoundBrowser({ items }: { items: LostItemView[] }) {
         <div className="border-y border-line px-1">
           {visible.map((item, index) => (
             <div key={item.id} className="cp-rise" style={riseDelay(index)}>
-              <ItemTile item={item} />
+              <ItemTile item={item} currentUserId={currentUserId} />
             </div>
           ))}
         </div>

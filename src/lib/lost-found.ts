@@ -24,6 +24,7 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
 
 export type LostItemView = {
   id: string;
+  ownerId: string;
   name: string;
   category: ItemCategory;
   description: string;
@@ -53,6 +54,10 @@ export type FoundItemView = {
   createdAt: Date;
   finderName: string;
 };
+
+export function foundItemReportHref(foundItemId: string) {
+  return `/lost-found/found-reports/${foundItemId}`;
+}
 
 export function itemCategoryLabel(category: string) {
   return ITEM_CATEGORY_LABELS[category as ItemCategory] ?? category.replaceAll("_", " ");

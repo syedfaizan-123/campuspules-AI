@@ -33,6 +33,7 @@ export default async function LostFoundPage({
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
+        userId: true,
         name: true,
         category: true,
         description: true,
@@ -73,6 +74,7 @@ export default async function LostFoundPage({
 
   const items: LostItemView[] = rows.map((row) => ({
     id: row.id,
+    ownerId: row.userId,
     name: row.name,
     category: row.category,
     description: row.description,
@@ -163,7 +165,7 @@ export default async function LostFoundPage({
         }
       />
 
-      <LostFoundBrowser items={items} />
+      <LostFoundBrowser items={items} currentUserId={user.id} />
 
       {isAdmin ? (
         <section
