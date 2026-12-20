@@ -12,9 +12,11 @@ import { riseDelay } from "@/lib/motion";
 export function LostFoundBrowser({
   items,
   currentUserId,
+  isAdmin,
 }: {
   items: LostItemView[];
   currentUserId: string;
+  isAdmin: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
@@ -90,7 +92,7 @@ export function LostFoundBrowser({
         <div className="border-y border-line px-1">
           {visible.map((item, index) => (
             <div key={item.id} className="cp-rise" style={riseDelay(index)}>
-              <ItemTile item={item} currentUserId={currentUserId} />
+              <ItemTile item={item} currentUserId={currentUserId} isAdmin={isAdmin} />
             </div>
           ))}
         </div>

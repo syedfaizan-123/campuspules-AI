@@ -45,9 +45,11 @@ const primaryActionClass =
 export function ItemTile({
   item,
   currentUserId,
+  isAdmin,
 }: {
   item: LostItemView;
   currentUserId: string;
+  isAdmin: boolean;
 }) {
   const { icon: Icon, wash, iconTone } = visual[item.category] ?? {
     icon: Package,
@@ -106,10 +108,12 @@ export function ItemTile({
           ) : (
             <span className="mr-1 text-[12px] text-ink-soft">Owner phone not provided</span>
           )}
-          <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-            Report to admin
-          </Link>
+          {!isAdmin ? (
+            <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+              Report to admin
+            </Link>
+          ) : null}
         </div>
         {isOwner ? (
           <LostItemPhoneForm itemId={item.id} currentPhone={item.ownerPhone} />

@@ -165,7 +165,7 @@ export default async function LostFoundPage({
         }
       />
 
-      <LostFoundBrowser items={items} currentUserId={user.id} />
+      <LostFoundBrowser items={items} currentUserId={user.id} isAdmin={isAdmin} />
 
       {isAdmin ? (
         <section
