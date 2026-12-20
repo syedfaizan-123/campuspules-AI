@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { Prisma } from "@prisma/client";
-import type { IssueCategory, IssueStatus, Priority, Role } from "@/lib/domain";
+import type { IssueCategory, IssueStatus, Priority, Prisma, Role } from "@prisma/client";
 
 import { analyzeIssue } from "@/lib/ai/analyze-issue";
 import {
@@ -18,12 +17,10 @@ import { notify } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getSession, type SessionUser } from "@/lib/session";
 import {
+  buildStoredImages,
   MAX_COMPLETION_IMAGES,
   MAX_REPORT_IMAGES,
   prepareImages,
-  removeIssueUploads,
-  removeStoredImages,
-  storeImages,
   UploadError,
 } from "@/lib/uploads";
 
@@ -74,7 +71,7 @@ async function nextComplaintId(tx: Prisma.TransactionClient) {
     where: { complaintId: { startsWith: `${prefix}-` } },
     select: { complaintId: true },
   });
-  const highest = rows.reduce((max: number, row: { complaintId: string }) => {
+  const highest = rows.reduce((max, row) => {
     const value = Number(row.complaintId.slice(prefix.length + 1));
     return Number.isFinite(value) ? Math.max(max, value) : max;
   }, 0);
@@ -147,7 +144,7 @@ export async function createIssueAction(
 
   let created;
   try {
-    created = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    created = await prisma.$transaction(async (tx) => {
       const complaintId = await nextComplaintId(tx);
       const issue = await tx.issue.create({
         data: {
@@ -172,6 +169,21 @@ export async function createIssueAction(
           reportedById: user.id,
         },
       });
+
+      if (prepared.length > 0) {
+        const stored = buildStoredImages(issue.id, prepared);
+        await tx.issueImage.createMany({
+          data: stored.map((image) => ({
+            issueId: issue.id,
+            kind: "REPORT" as const,
+            url: image.storageKey,
+            mimeType: image.mimeType,
+            size: image.size,
+            data: image.data,
+            uploadedById: user.id,
+          })),
+        });
+      }
 
       await tx.issueUpdate.create({
         data: {
@@ -214,30 +226,6 @@ export async function createIssueAction(
   } catch (error) {
     console.error("createIssueAction failed", error);
     return fail("The report could not be saved. Please try again.");
-  }
-
-  if (prepared.length > 0) {
-    try {
-      const stored = await storeImages(created.id, prepared);
-      await prisma.issueImage.createMany({
-        data: stored.map((image) => ({
-          issueId: created.id,
-          kind: "REPORT" as const,
-          url: image.storageKey,
-          mimeType: image.mimeType,
-          size: image.size,
-          uploadedById: user.id,
-        })),
-      });
-    } catch (error) {
-      console.error("createIssueAction image save failed", error);
-      await prisma.issue.delete({ where: { id: created.id } }).catch(() => undefined);
-      await removeIssueUploads(created.id);
-      await prisma.notification
-        .deleteMany({ where: { link: `/issues/${created.id}` } })
-        .catch(() => undefined);
-      return fail("The report could not save its photos. Please try again.");
-    }
   }
 
   revalidateIssue(created.id);
@@ -817,15 +805,7 @@ export async function staffIssueAction(
     return fail("That action is not valid for this task's current status.");
   }
 
-  let stored: Awaited<ReturnType<typeof storeImages>> = [];
-  if (completionImages.length > 0) {
-    try {
-      stored = await storeImages(issue.id, completionImages);
-    } catch (error) {
-      console.error("staffIssueAction image save failed", error);
-      return fail("The completion photos could not be saved. Please try again.");
-    }
-  }
+  const stored = buildStoredImages(issue.id, completionImages);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -878,6 +858,7 @@ export async function staffIssueAction(
             url: image.storageKey,
             mimeType: image.mimeType,
             size: image.size,
+            data: image.data,
             uploadedById: user.id,
           })),
         });
@@ -914,7 +895,6 @@ export async function staffIssueAction(
       }
     });
   } catch (error) {
-    if (stored.length > 0) await removeStoredImages(stored);
     console.error("staffIssueAction failed", error);
     return fail("The update could not be saved. Please try again.");
   }
@@ -1003,15 +983,7 @@ export async function adminExternalProgressAction(
     return fail("That action is not valid for this report's current status.");
   }
 
-  let stored: Awaited<ReturnType<typeof storeImages>> = [];
-  if (completionImages.length > 0) {
-    try {
-      stored = await storeImages(issue.id, completionImages);
-    } catch (error) {
-      console.error("adminExternalProgressAction image save failed", error);
-      return fail("The completion photos could not be saved. Please try again.");
-    }
-  }
+  const stored = buildStoredImages(issue.id, completionImages);
 
   const externalName = assignment.externalName ?? "External maintenance staff";
 
@@ -1063,6 +1035,7 @@ export async function adminExternalProgressAction(
             url: image.storageKey,
             mimeType: image.mimeType,
             size: image.size,
+            data: image.data,
             uploadedById: user.id,
           })),
         });
@@ -1107,7 +1080,6 @@ export async function adminExternalProgressAction(
       });
     });
   } catch (error) {
-    if (stored.length > 0) await removeStoredImages(stored);
     console.error("adminExternalProgressAction failed", error);
     return fail("The update could not be saved. Please try again.");
   }

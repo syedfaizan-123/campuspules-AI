@@ -228,9 +228,10 @@ model IssueImage {
   issueId      String
   issue        Issue     @relation(fields: [issueId], references: [id], onDelete: Cascade)
   kind         ImageKind @default(REPORT)
-  url          String // storage key relative to the uploads directory
+  url          String // storage key for the authenticated image route
   mimeType     String
   size         Int
+  data         Bytes? // bytes stored in Postgres; null for legacy disk uploads
   uploadedById String
   uploadedBy   User      @relation(fields: [uploadedById], references: [id])
   createdAt    DateTime  @default(now())
@@ -289,6 +290,8 @@ model LostItem {
   color              String?
   brand              String?
   imageUrl           String?
+  imageData          Bytes?
+  imageMimeType      String?
   lastSeenLocation   String
   lastSeenLocationId String?
   location           CampusLocation? @relation("LostLastSeen", fields: [lastSeenLocationId], references: [id])

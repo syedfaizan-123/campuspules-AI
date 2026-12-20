@@ -1,7 +1,6 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -20,7 +19,12 @@ export type PreparedImage = {
   originalName: string;
 };
 
-export type StoredImage = { storageKey: string; mimeType: Mime; size: number };
+export type StoredImage = {
+  storageKey: string;
+  mimeType: Mime;
+  size: number;
+  data: Uint8Array<ArrayBuffer>;
+};
 
 export class UploadError extends Error {}
 
@@ -69,46 +73,24 @@ export async function prepareImages(files: File[], max: number): Promise<Prepare
   return prepared;
 }
 
-async function storeImage(folder: string, keyPrefix: string, image: PreparedImage): Promise<StoredImage> {
-  const dir = path.join(ROOT, folder);
-  await mkdir(dir, { recursive: true });
-
-  const name = `${randomUUID()}.${image.ext}`;
-  await writeFile(path.join(dir, name), image.buffer, { flag: "wx" });
+function buildStoredImage(keyPrefix: string, image: PreparedImage): StoredImage {
   return {
-    storageKey: `${keyPrefix}/${name}`,
+    storageKey: `${keyPrefix}/${randomUUID()}.${image.ext}`,
     mimeType: image.mimeType,
     size: image.size,
+    data: new Uint8Array(image.buffer),
   };
 }
 
-export async function storeImages(issueId: string, images: PreparedImage[]): Promise<StoredImage[]> {
-  if (images.length === 0) return [];
-  const stored: StoredImage[] = [];
-  for (const image of images) {
-    stored.push(await storeImage(`issues/${issueId}`, `issues/${issueId}`, image));
-  }
-  return stored;
+export function buildStoredImages(issueId: string, images: PreparedImage[]): StoredImage[] {
+  return images.map((image) => buildStoredImage(`issues/${issueId}`, image));
 }
 
-export async function storeLostItemImage(lostItemId: string, image: PreparedImage): Promise<StoredImage> {
-  return storeImage(`lost-items/${lostItemId}`, `lost-items/${lostItemId}`, image);
+export function buildStoredLostItemImage(lostItemId: string, image: PreparedImage): StoredImage {
+  return buildStoredImage(`lost-items/${lostItemId}`, image);
 }
 
-export async function removeIssueUploads(issueId: string) {
-  await rm(path.join(ROOT, "issues", issueId), { recursive: true, force: true });
-}
-
-export async function removeStoredImages(images: StoredImage[]) {
-  await Promise.all(
-    images.map(async (image) => {
-      const resolved = path.resolve(ROOT, image.storageKey);
-      if (!resolved.startsWith(path.resolve(ROOT) + path.sep)) return;
-      await rm(resolved, { force: true });
-    }),
-  );
-}
-
+// New uploads are stored in Postgres; this only resolves legacy files already in uploads/.
 export function resolveUploadPath(storageKey: string) {
   // Issue and lost-item ids are cuids and stored files use UUID names, so accept both shapes.
   if (!/^(issues|lost-items)\/[A-Za-z0-9_-]{10,64}\/[A-Za-z0-9_-]{10,64}\.(jpg|png|webp)$/.test(storageKey)) {

@@ -8,7 +8,7 @@ import type { ItemCategory } from "@prisma/client";
 import { ITEM_CATEGORIES } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { prepareImages, removeStoredImages, storeLostItemImage, UploadError } from "@/lib/uploads";
+import { buildStoredLostItemImage, prepareImages, UploadError } from "@/lib/uploads";
 
 export type ActionState = {
   error?: string;
@@ -132,17 +132,19 @@ export async function createLostItemAction(
   }
 
   if (photo) {
-    let stored;
+    const stored = buildStoredLostItemImage(itemId, photo);
     try {
-      stored = await storeLostItemImage(itemId, photo);
       await prisma.lostItem.update({
         where: { id: itemId },
-        data: { imageUrl: stored.storageKey },
+        data: {
+          imageUrl: stored.storageKey,
+          imageData: stored.data,
+          imageMimeType: stored.mimeType,
+        },
       });
     } catch (error) {
       console.error("createLostItemAction photo save failed", error);
       await prisma.lostItem.delete({ where: { id: itemId } }).catch(() => undefined);
-      if (stored) await removeStoredImages([stored]).catch(() => undefined);
       return fail("The photo could not be saved. Please try again.");
     }
   }

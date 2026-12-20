@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState, type ChangeEvent } from "react";
 import {
   CheckCircle2,
   ImagePlus,
@@ -14,6 +14,7 @@ import type { IssueStatus } from "@prisma/client";
 
 import { staffIssueAction, type ActionState } from "@/app/actions/issues";
 import { Button } from "@/components/ui/button";
+import { preparePhotoForUpload } from "@/lib/client-images";
 import { formatDate } from "@/lib/format";
 
 const areaClass =
@@ -53,8 +54,36 @@ export function StaffIssueActions({
   dueDate: string | null;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(staffIssueAction, {});
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const canResolve = status === "IN_PROGRESS" || status === "ON_HOLD";
   const canHold = status === "IN_PROGRESS";
+
+  async function prepareCompletionPhotos(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []).slice(0, 3);
+    if (files.length === 0) {
+      setPhotoError(null);
+      return;
+    }
+
+    setPreparingPhotos(true);
+    setPhotoError(null);
+    try {
+      const prepared = [];
+      for (const file of files) prepared.push(await preparePhotoForUpload(file));
+      const transfer = new DataTransfer();
+      prepared.forEach((file) => transfer.items.add(file));
+      input.files = transfer.files;
+    } catch (error) {
+      input.value = "";
+      setPhotoError(
+        error instanceof Error ? error.message : "The selected photos could not be prepared.",
+      );
+    } finally {
+      setPreparingPhotos(false);
+    }
+  }
 
   return (
     <div className="space-y-4 p-4 sm:p-5">
@@ -182,10 +211,22 @@ export function StaffIssueActions({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
+              disabled={preparingPhotos}
               className="sr-only"
+              onChange={(event) => void prepareCompletionPhotos(event)}
             />
+            {preparingPhotos ? (
+              <p role="status" className="mt-1 text-[11px] text-ink-soft">
+                Preparing photos…
+              </p>
+            ) : null}
+            {photoError ? (
+              <p role="alert" className="mt-1 text-[11px] font-medium text-alert">
+                {photoError}
+              </p>
+            ) : null}
           </div>
-          <Button type="submit" size="sm" disabled={pending}>
+          <Button type="submit" size="sm" disabled={pending || preparingPhotos}>
             {pending ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             ) : (

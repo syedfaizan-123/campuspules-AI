@@ -17,7 +17,19 @@ export default async function LostFoundPage({
 
   const rows = await prisma.lostItem.findMany({
     orderBy: { createdAt: "desc" },
-    include: { user: { select: { name: true } } },
+    select: {
+      id: true,
+      name: true,
+      category: true,
+      description: true,
+      imageUrl: true,
+      lastSeenLocation: true,
+      ownerName: true,
+      dateLost: true,
+      status: true,
+      createdAt: true,
+      user: { select: { name: true } },
+    },
   });
   const items: LostItemView[] = rows.map((row) => ({
     id: row.id,
