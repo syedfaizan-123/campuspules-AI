@@ -22,7 +22,7 @@ export default async function NewLostItemPage() {
       <PageHeading
         eyebrow="Lost & found"
         title="Post a lost item"
-        description="Share a photo, a short description, where the item was last seen and the owner's name so the campus community can help get it back."
+        description="Share a photo, a short description, where the item was last seen, the owner's name and a phone number so the campus community can help get it back."
         aside={<Badge tone="info">Live intake</Badge>}
       />
 

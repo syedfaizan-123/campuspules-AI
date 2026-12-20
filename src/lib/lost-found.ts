@@ -27,12 +27,31 @@ export type LostItemView = {
   name: string;
   category: ItemCategory;
   description: string;
+  color: string | null;
+  brand: string | null;
   imageUrl: string | null;
   lastSeenLocation: string;
   ownerName: string;
+  ownerPhone: string | null;
   dateLost: Date;
   status: string;
   createdAt: Date;
+};
+
+export type FoundItemView = {
+  id: string;
+  name: string;
+  category: ItemCategory;
+  description: string;
+  color: string | null;
+  brand: string | null;
+  imageUrl: string | null;
+  foundLocation: string;
+  dateFound: Date;
+  currentlyKeptAt: string;
+  status: string;
+  createdAt: Date;
+  finderName: string;
 };
 
 export function itemCategoryLabel(category: string) {
@@ -41,4 +60,17 @@ export function itemCategoryLabel(category: string) {
 
 export function lostItemImageSrc(item: Pick<LostItemView, "id" | "imageUrl">) {
   return item.imageUrl ? `/api/lost-items/${item.id}/image` : null;
+}
+
+export function foundItemImageSrc(item: Pick<FoundItemView, "id" | "imageUrl">) {
+  return item.imageUrl ? `/api/found-items/${item.id}/image` : null;
+}
+
+/**
+ * A phone number shown publicly is only useful if it can be dialled. Keep the
+ * display value exactly as the owner entered it, but strip formatting for the
+ * tel: URI.
+ */
+export function phoneHref(phone: string) {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }

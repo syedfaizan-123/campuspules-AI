@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Backpack,
   BookOpen,
@@ -5,13 +6,20 @@ import {
   Headphones,
   KeyRound,
   Package,
+  Phone,
+  ShieldCheck,
   Shirt,
   Wallet,
 } from "lucide-react";
 
 import { Badge, statusTone } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
-import { itemCategoryLabel, lostItemImageSrc, type LostItemView } from "@/lib/lost-found";
+import {
+  itemCategoryLabel,
+  lostItemImageSrc,
+  phoneHref,
+  type LostItemView,
+} from "@/lib/lost-found";
 
 const visual: Record<string, { icon: typeof Package; wash: string; iconTone: string }> = {
   ELECTRONICS: { icon: Headphones, wash: "bg-evergreen", iconTone: "text-rail/90" },
@@ -27,6 +35,11 @@ function itemStatusLabel(status: string) {
   const words = status.toLowerCase().replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+const actionClass =
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-line bg-paper px-4 text-[12px] font-semibold text-forest transition-colors duration-150 hover:bg-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory";
+const primaryActionClass =
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-forest px-4 text-[12px] font-semibold text-paper transition-colors duration-150 hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory";
 
 export function ItemTile({ item }: { item: LostItemView }) {
   const { icon: Icon, wash, iconTone } = visual[item.category] ?? {
@@ -66,7 +79,29 @@ export function ItemTile({ item }: { item: LostItemView }) {
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink-soft">
           <span>{item.lastSeenLocation}</span>
           <span>Owner: {item.ownerName}</span>
+          {item.color ? <span>Colour: {item.color}</span> : null}
+          {item.brand ? <span>Brand: {item.brand}</span> : null}
           <span className="font-mono text-[11px]">{formatDate(item.dateLost)}</span>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+          {item.ownerPhone ? (
+            <>
+              <span className="mr-1 text-[12px] font-medium text-forest">
+                Owner phone: {item.ownerPhone}
+              </span>
+              <a href={phoneHref(item.ownerPhone)} className={primaryActionClass}>
+                <Phone className="h-3.5 w-3.5" aria-hidden />
+                Contact owner
+              </a>
+            </>
+          ) : (
+            <span className="mr-1 text-[12px] text-ink-soft">Owner phone not provided</span>
+          )}
+          <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+            Report to admin
+          </Link>
         </div>
       </div>
     </article>

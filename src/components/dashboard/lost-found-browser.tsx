@@ -20,7 +20,7 @@ export function LostFoundBrowser({ items }: { items: LostItemView[] }) {
       (item) =>
         (category === "ALL" || item.category === category) &&
         (!term ||
-          [item.name, item.description, item.lastSeenLocation, item.ownerName].some((value) =>
+          [item.name, item.description, item.lastSeenLocation, item.ownerName, item.ownerPhone ?? "", item.color ?? "", item.brand ?? ""].some((value) =>
             value.toLowerCase().includes(term),
           )),
     );

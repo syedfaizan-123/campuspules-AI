@@ -17,8 +17,11 @@ type FormValues = {
   name: string;
   category: string;
   description: string;
+  color: string;
+  brand: string;
   lastSeenLocation: string;
   ownerName: string;
+  ownerPhone: string;
   dateLost: string;
 };
 
@@ -37,8 +40,11 @@ export function LostItemForm() {
     name: "",
     category: "",
     description: "",
+    color: "",
+    brand: "",
     lastSeenLocation: "",
     ownerName: "",
+    ownerPhone: "",
     dateLost: today,
   });
   const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
@@ -181,6 +187,41 @@ export function LostItemForm() {
           <FieldError message={fieldErrors.category} />
         </div>
 
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="color" className={labelClass}>
+              Colour <span className="font-normal normal-case tracking-normal text-moss">(optional)</span>
+            </label>
+            <input
+              id="color"
+              name="color"
+              maxLength={60}
+              placeholder="e.g. Black"
+              value={values.color}
+              onChange={(event) => updateValue("color", event)}
+              className={fieldClass}
+              aria-invalid={Boolean(fieldErrors.color)}
+            />
+            <FieldError message={fieldErrors.color} />
+          </div>
+          <div>
+            <label htmlFor="brand" className={labelClass}>
+              Brand <span className="font-normal normal-case tracking-normal text-moss">(optional)</span>
+            </label>
+            <input
+              id="brand"
+              name="brand"
+              maxLength={60}
+              placeholder="e.g. Wildcraft"
+              value={values.brand}
+              onChange={(event) => updateValue("brand", event)}
+              className={fieldClass}
+              aria-invalid={Boolean(fieldErrors.brand)}
+            />
+            <FieldError message={fieldErrors.brand} />
+          </div>
+        </div>
+
         <div>
           <label htmlFor="description" className={labelClass}>
             Description <span className="text-alert">*</span>
@@ -270,6 +311,31 @@ export function LostItemForm() {
             <FieldError message={fieldErrors.dateLost} />
           </div>
         </div>
+
+        <div>
+          <label htmlFor="ownerPhone" className={labelClass}>
+            Phone number <span className="text-alert">*</span>
+          </label>
+          <input
+            id="ownerPhone"
+            name="ownerPhone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            minLength={7}
+            maxLength={20}
+            placeholder="e.g. +91 98765 43210"
+            value={values.ownerPhone}
+            onChange={(event) => updateValue("ownerPhone", event)}
+            className={fieldClass}
+            aria-invalid={Boolean(fieldErrors.ownerPhone)}
+          />
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+            Shown publicly on this report so someone who finds the item can call you directly.
+          </p>
+          <FieldError message={fieldErrors.ownerPhone} />
+        </div>
       </fieldset>
 
       <fieldset className="space-y-3 border-t border-line pt-5">
@@ -332,8 +398,8 @@ export function LostItemForm() {
 
       <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-md text-[11px] leading-relaxed text-ink-soft">
-          Your item appears in the lost &amp; found list. The owner&apos;s name is shown so the
-          campus community can help return it.
+          Your item appears in the lost &amp; found list. The owner&apos;s name and phone number
+          are shown so someone who finds it can contact you directly.
         </p>
         <Button type="submit" size="lg" disabled={pending || preparing} className="w-full sm:w-auto">
           {pending || preparing ? (

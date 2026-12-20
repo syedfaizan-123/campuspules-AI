@@ -120,19 +120,19 @@ model Department {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String      @id @default(cuid())
   name         String
-  username     String   @unique
-  email        String   @unique
+  username     String      @unique
+  email        String      @unique
   passwordHash String
-  role         Role     @default(STUDENT)
+  role         Role        @default(STUDENT)
   phone        String?
   avatarUrl    String?
-  isActive     Boolean  @default(true)
+  isActive     Boolean     @default(true)
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id])
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   reportedIssues      Issue[]                 @relation("IssueReportedBy")
   assignedIssues      Issue[]                 @relation("IssueAssignedTo")
@@ -174,13 +174,13 @@ model CampusLocation {
 }
 
 model Issue {
-  id                  String        @id @default(cuid())
-  complaintId         String        @unique
+  id                  String          @id @default(cuid())
+  complaintId         String          @unique
   title               String
   description         String
   category            IssueCategory
-  status              IssueStatus   @default(REPORTED)
-  priority            Priority      @default(MEDIUM)
+  status              IssueStatus     @default(REPORTED)
+  priority            Priority        @default(MEDIUM)
   aiDescription       String?
   aiCategory          IssueCategory?
   aiPriority          Priority?
@@ -197,18 +197,18 @@ model Issue {
   lat                 Float?
   lng                 Float?
   locationId          String?
-  location            CampusLocation?   @relation(fields: [locationId], references: [id])
+  location            CampusLocation? @relation(fields: [locationId], references: [id])
   reportedById        String
-  reportedBy          User              @relation("IssueReportedBy", fields: [reportedById], references: [id])
+  reportedBy          User            @relation("IssueReportedBy", fields: [reportedById], references: [id])
   departmentId        String?
-  department          Department?       @relation(fields: [departmentId], references: [id])
+  department          Department?     @relation(fields: [departmentId], references: [id])
   assignedToId        String?
-  assignedTo          User?             @relation("IssueAssignedTo", fields: [assignedToId], references: [id])
+  assignedTo          User?           @relation("IssueAssignedTo", fields: [assignedToId], references: [id])
   resolutionNote      String?
   rejectionReason     String?
   resolvedAt          DateTime?
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
   images      IssueImage[]
   updates     IssueUpdate[]
@@ -280,11 +280,12 @@ model MaintenanceAssignment {
 }
 
 model LostItem {
-  id                 String        @id @default(cuid())
+  id                 String          @id @default(cuid())
   userId             String
-  user               User          @relation(fields: [userId], references: [id])
+  user               User            @relation(fields: [userId], references: [id])
   name               String
   ownerName          String?
+  ownerPhone         String?
   category           ItemCategory
   description        String
   color              String?
@@ -299,37 +300,7 @@ model LostItem {
   approxTimeLost     String?
   hiddenDetails      String? // private: never returned by public endpoints
   contactPref        String?
-  status             ItemStatus    @default(LOST)
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
-
-  matches    ItemMatch[]
-  claims     ItemClaim[]
-  recoveries ItemRecovery[]
-
-  @@index([status, category])
-  @@index([userId])
-}
-
-model FoundItem {
-  id                 String          @id @default(cuid())
-  userId             String
-  user               User            @relation(fields: [userId], references: [id])
-  name               String
-  category           ItemCategory
-  description        String
-  color              String?
-  brand              String?
-  imageUrl           String?
-  foundLocation      String
-  foundLocationId    String?
-  location           CampusLocation? @relation("FoundLocation", fields: [foundLocationId], references: [id])
-  dateFound          DateTime
-  approxTimeFound    String?
-  currentlyKeptAt    String
-  heldByFinder       Boolean         @default(true)
-  handedToOffice     Boolean         @default(false)
-  status             ItemStatus      @default(FOUND)
+  status             ItemStatus      @default(LOST)
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
@@ -341,17 +312,49 @@ model FoundItem {
   @@index([userId])
 }
 
+model FoundItem {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id])
+  name            String
+  category        ItemCategory
+  description     String
+  color           String?
+  brand           String?
+  imageUrl        String?
+  imageData       Bytes?
+  imageMimeType   String?
+  foundLocation   String
+  foundLocationId String?
+  location        CampusLocation? @relation("FoundLocation", fields: [foundLocationId], references: [id])
+  dateFound       DateTime
+  approxTimeFound String?
+  currentlyKeptAt String
+  heldByFinder    Boolean         @default(true)
+  handedToOffice  Boolean         @default(false)
+  status          ItemStatus      @default(FOUND)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  matches    ItemMatch[]
+  claims     ItemClaim[]
+  recoveries ItemRecovery[]
+
+  @@index([status, category])
+  @@index([userId])
+}
+
 model ItemMatch {
-  id          String        @id @default(cuid())
+  id          String      @id @default(cuid())
   lostItemId  String
-  lostItem    LostItem      @relation(fields: [lostItemId], references: [id], onDelete: Cascade)
+  lostItem    LostItem    @relation(fields: [lostItemId], references: [id], onDelete: Cascade)
   foundItemId String
-  foundItem   FoundItem     @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
+  foundItem   FoundItem   @relation(fields: [foundItemId], references: [id], onDelete: Cascade)
   score       Int // weighted 0-100, computed — never random
   reasons     Json
-  status      MatchStatus   @default(SUGGESTED)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  status      MatchStatus @default(SUGGESTED)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
 
   claims ItemClaim[]
 
@@ -362,11 +365,11 @@ model ItemMatch {
 model ItemClaim {
   id                 String      @id @default(cuid())
   lostItemId         String?
-  lostItem           LostItem?  @relation(fields: [lostItemId], references: [id])
+  lostItem           LostItem?   @relation(fields: [lostItemId], references: [id])
   foundItemId        String?
-  foundItem          FoundItem? @relation(fields: [foundItemId], references: [id])
+  foundItem          FoundItem?  @relation(fields: [foundItemId], references: [id])
   matchId            String?
-  match              ItemMatch? @relation(fields: [matchId], references: [id])
+  match              ItemMatch?  @relation(fields: [matchId], references: [id])
   claimantId         String
   claimant           User        @relation(fields: [claimantId], references: [id])
   identifyingAnswers Json // private, server-side verification only
@@ -384,20 +387,20 @@ model ItemClaim {
 }
 
 model ItemRecovery {
-  id                String    @id @default(cuid())
-  lostItemId        String?
-  lostItem          LostItem? @relation(fields: [lostItemId], references: [id])
-  foundItemId       String?
-  foundItem         FoundItem? @relation(fields: [foundItemId], references: [id])
-  claimId           String?
-  claim             ItemClaim? @relation(fields: [claimId], references: [id])
-  returnedToUserId  String
-  returnedToUser    User      @relation("RecoveryReturnedTo", fields: [returnedToUserId], references: [id])
-  confirmedById     String
-  confirmedBy       User      @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
-  recoveredAt       DateTime  @default(now())
-  note              String?
-  createdAt         DateTime  @default(now())
+  id               String     @id @default(cuid())
+  lostItemId       String?
+  lostItem         LostItem?  @relation(fields: [lostItemId], references: [id])
+  foundItemId      String?
+  foundItem        FoundItem? @relation(fields: [foundItemId], references: [id])
+  claimId          String?
+  claim            ItemClaim? @relation(fields: [claimId], references: [id])
+  returnedToUserId String
+  returnedToUser   User       @relation("RecoveryReturnedTo", fields: [returnedToUserId], references: [id])
+  confirmedById    String
+  confirmedBy      User       @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
+  recoveredAt      DateTime   @default(now())
+  note             String?
+  createdAt        DateTime   @default(now())
 }
 
 model Notification {

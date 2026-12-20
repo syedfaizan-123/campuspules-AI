@@ -90,10 +90,14 @@ export function buildStoredLostItemImage(lostItemId: string, image: PreparedImag
   return buildStoredImage(`lost-items/${lostItemId}`, image);
 }
 
+export function buildStoredFoundItemImage(foundItemId: string, image: PreparedImage): StoredImage {
+  return buildStoredImage(`found-items/${foundItemId}`, image);
+}
+
 // New uploads are stored in Postgres; this only resolves legacy files already in uploads/.
 export function resolveUploadPath(storageKey: string) {
-  // Issue and lost-item ids are cuids and stored files use UUID names, so accept both shapes.
-  if (!/^(issues|lost-items)\/[A-Za-z0-9_-]{10,64}\/[A-Za-z0-9_-]{10,64}\.(jpg|png|webp)$/.test(storageKey)) {
+  // Issue and item ids are cuids and stored files use UUID names, so accept both shapes.
+  if (!/^(issues|lost-items|found-items)\/[A-Za-z0-9_-]{10,64}\/[A-Za-z0-9_-]{10,64}\.(jpg|png|webp)$/.test(storageKey)) {
     return null;
   }
   const resolved = path.resolve(ROOT, storageKey);
