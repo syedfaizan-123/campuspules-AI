@@ -17,8 +17,9 @@ export default async function FoundItemPage({
   const lostItemId = typeof params.lostItemId === "string" ? params.lostItemId : null;
 
   let lostItem: FoundItemPrefill | null = null;
+  let returnedLostItemName: string | null = null;
   if (lostItemId) {
-    lostItem = await prisma.lostItem.findUnique({
+    const row = await prisma.lostItem.findUnique({
       where: { id: lostItemId },
       select: {
         id: true,
@@ -27,8 +28,21 @@ export default async function FoundItemPage({
         description: true,
         color: true,
         brand: true,
+        status: true,
       },
     });
+    if (row?.status === "RETURNED") {
+      returnedLostItemName = row.name;
+    } else if (row) {
+      lostItem = {
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        description: row.description,
+        color: row.color,
+        brand: row.brand,
+      };
+    }
   }
 
   return (
@@ -47,6 +61,13 @@ export default async function FoundItemPage({
         description="Share the found item's details so the college administrator can help return it to its owner."
         aside={<Badge tone="info">Sent to admin</Badge>}
       />
+
+      {returnedLostItemName ? (
+        <div className="border border-line bg-ivory px-4 py-3 text-[12px] leading-relaxed text-ink-soft">
+          <span className="font-semibold text-forest">{returnedLostItemName}</span> has already
+          been returned to its owner. You can still report a different found item below.
+        </div>
+      ) : null}
 
       {lostItem ? (
         <div className="border border-line bg-sage/30 px-4 py-3 text-[12px] leading-relaxed text-ink-soft">

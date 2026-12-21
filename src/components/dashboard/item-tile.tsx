@@ -90,7 +90,7 @@ export function ItemTile({
           <span className="font-mono text-[11px]">{formatDate(item.dateLost)}</span>
         </div>
 
-        {item.status === "RETURNED" ? (
+        {item.status === "RETURNED" && (isAdmin || isOwner) ? (
           <div className="mt-3 border-t border-line/70 pt-3">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
               Handover confirmed
@@ -132,28 +132,30 @@ export function ItemTile({
           </div>
         ) : null}
 
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
-          {item.ownerPhone ? (
-            <>
-              <span className="mr-1 text-[12px] font-medium text-forest">
-                Owner phone: {item.ownerPhone}
-              </span>
-              <a href={phoneHref(item.ownerPhone)} className={primaryActionClass}>
-                <Phone className="h-3.5 w-3.5" aria-hidden />
-                Contact owner
-              </a>
-            </>
-          ) : (
-            <span className="mr-1 text-[12px] text-ink-soft">Owner phone not provided</span>
-          )}
-          {!isAdmin && item.status !== "RETURNED" ? (
-            <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-              Report to admin
-            </Link>
-          ) : null}
-        </div>
-        {isOwner ? (
+        {item.status !== "RETURNED" ? (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+            {item.ownerPhone ? (
+              <>
+                <span className="mr-1 text-[12px] font-medium text-forest">
+                  Owner phone: {item.ownerPhone}
+                </span>
+                <a href={phoneHref(item.ownerPhone)} className={primaryActionClass}>
+                  <Phone className="h-3.5 w-3.5" aria-hidden />
+                  Contact owner
+                </a>
+              </>
+            ) : (
+              <span className="mr-1 text-[12px] text-ink-soft">Owner phone not provided</span>
+            )}
+            {!isAdmin ? (
+              <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+                Report to admin
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+        {item.status !== "RETURNED" && isOwner ? (
           <LostItemPhoneForm itemId={item.id} currentPhone={item.ownerPhone} />
         ) : null}
       </div>

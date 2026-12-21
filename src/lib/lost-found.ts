@@ -25,6 +25,7 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
 export type HandoverSummary = {
   returnedAt: Date;
   departmentName: string | null;
+  returnedToUserId: string;
 };
 
 export type LostItemView = {

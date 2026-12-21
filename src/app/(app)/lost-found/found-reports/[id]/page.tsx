@@ -60,12 +60,14 @@ export default async function FoundItemReportPage({
       recoveries: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { recoveredAt: true, departmentName: true },
+        select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
       },
     },
   });
   if (!item) notFound();
   const handover = item.recoveries[0] ?? null;
+  const canViewHandover =
+    user.role === "ADMIN" || handover?.returnedToUserId === user.id;
 
   const matches = await prisma.itemMatch.findMany({
     where: { foundItemId: id, lostItem: { userId: user.id } },
@@ -89,7 +91,7 @@ export default async function FoundItemReportPage({
         Back to lost &amp; found
       </Link>
 
-      {search.handover === "1" ? (
+      {search.handover === "1" && canViewHandover ? (
         <div
           role="status"
           className="cp-rise flex items-start gap-3 border border-forest/30 bg-sage/40 px-4 py-3"
@@ -123,7 +125,7 @@ export default async function FoundItemReportPage({
         </div>
       ) : null}
 
-      {item.status === "RETURNED" || handover ? (
+      {(item.status === "RETURNED" || handover) && canViewHandover ? (
         <section
           aria-labelledby="handover-summary"
           className="border border-line bg-paper p-4 sm:p-6"

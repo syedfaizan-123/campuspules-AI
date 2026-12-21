@@ -17,10 +17,16 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
 function handoverFrom(
-  recovery: { recoveredAt: Date; departmentName: string | null } | undefined,
+  recovery:
+    | { recoveredAt: Date; departmentName: string | null; returnedToUserId: string }
+    | undefined,
 ): HandoverSummary | null {
   return recovery
-    ? { returnedAt: recovery.recoveredAt, departmentName: recovery.departmentName }
+    ? {
+        returnedAt: recovery.recoveredAt,
+        departmentName: recovery.departmentName,
+        returnedToUserId: recovery.returnedToUserId,
+      }
     : null;
 }
 
@@ -55,7 +61,7 @@ export default async function LostFoundPage({
         recoveries: {
           orderBy: { createdAt: "desc" },
           take: 1,
-          select: { recoveredAt: true, departmentName: true },
+          select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
         },
       },
     }),
@@ -80,7 +86,7 @@ export default async function LostFoundPage({
             recoveries: {
               orderBy: { createdAt: "desc" },
               take: 1,
-              select: { recoveredAt: true, departmentName: true },
+              select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
             },
           },
         })
@@ -98,11 +104,12 @@ export default async function LostFoundPage({
     imageUrl: row.imageUrl,
     lastSeenLocation: row.lastSeenLocation,
     ownerName: row.ownerName ?? row.user.name,
-    ownerPhone: row.ownerPhone,
+    ownerPhone: row.status === "RETURNED" ? null : row.ownerPhone,
     dateLost: row.dateLost,
     status: row.status,
     createdAt: row.createdAt,
-    handover: handoverFrom(row.recoveries[0]),
+    handover:
+      isAdmin || row.userId === user.id ? handoverFrom(row.recoveries[0]) : null,
   }));
 
   const foundItems: FoundItemView[] = foundRows.map((row) => ({

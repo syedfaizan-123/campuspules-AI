@@ -303,6 +303,7 @@ export async function updateLostItemPhoneAction(
 }
 
 class HandoverError extends Error {}
+class FoundReportError extends Error {}
 
 const handoverSchema = z.object({
   foundItemId: z.string().trim().min(1, "Found item not found."),
@@ -487,6 +488,23 @@ export async function createFoundItemAction(
 
   try {
     await prisma.$transaction(async (tx) => {
+      const linkedLostItemId = input.lostItemId || null;
+      if (linkedLostItemId) {
+        const linked = await tx.lostItem.findUnique({
+          where: { id: linkedLostItemId },
+          select: { id: true, status: true },
+        });
+        if (linked?.status === "RETURNED") {
+          throw new FoundReportError(
+            "This item has already been returned to its owner and cannot be reported again.",
+          );
+        }
+        if (!linked) {
+          // A stale link must not block a valid found report.
+          input.lostItemId = "";
+        }
+      }
+
       const found = await tx.foundItem.create({
         data: {
           userId: user.id,
@@ -517,18 +535,6 @@ export async function createFoundItemAction(
             imageMimeType: stored.mimeType,
           },
         });
-      }
-
-      const linkedLostItemId = input.lostItemId || null;
-      if (linkedLostItemId) {
-        const linked = await tx.lostItem.findUnique({
-          where: { id: linkedLostItemId },
-          select: { id: true },
-        });
-        if (!linked) {
-          // A stale link must not block a valid found report.
-          input.lostItemId = "";
-        }
       }
 
       const lostItems = await tx.lostItem.findMany({
@@ -651,6 +657,7 @@ export async function createFoundItemAction(
       );
     });
   } catch (error) {
+    if (error instanceof FoundReportError) return fail(error.message);
     console.error("createFoundItemAction failed", error);
     return fail("The found item could not be saved. Please try again.");
   }
