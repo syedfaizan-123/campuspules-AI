@@ -399,8 +399,11 @@ model ItemRecovery {
   confirmedById    String
   confirmedBy      User       @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
   recoveredAt      DateTime   @default(now())
+  departmentName   String?
   note             String?
   createdAt        DateTime   @default(now())
+
+  @@unique([foundItemId, lostItemId])
 }
 
 model Notification {

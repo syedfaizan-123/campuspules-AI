@@ -8,15 +8,20 @@ import { formatDate } from "@/lib/format";
 import {
   foundItemImageSrc,
   itemCategoryLabel,
+  itemStatusLabel,
   type FoundItemView,
+  type HandoverSummary,
   type LostItemView,
 } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 
-function itemStatusLabel(status: string) {
-  const words = status.toLowerCase().replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+function handoverFrom(
+  recovery: { recoveredAt: Date; departmentName: string | null } | undefined,
+): HandoverSummary | null {
+  return recovery
+    ? { returnedAt: recovery.recoveredAt, departmentName: recovery.departmentName }
+    : null;
 }
 
 export default async function LostFoundPage({
@@ -47,6 +52,11 @@ export default async function LostFoundPage({
         status: true,
         createdAt: true,
         user: { select: { name: true } },
+        recoveries: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { recoveredAt: true, departmentName: true },
+        },
       },
     }),
     isAdmin
@@ -67,6 +77,11 @@ export default async function LostFoundPage({
             status: true,
             createdAt: true,
             user: { select: { name: true } },
+            recoveries: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { recoveredAt: true, departmentName: true },
+            },
           },
         })
       : Promise.resolve([]),
@@ -87,6 +102,7 @@ export default async function LostFoundPage({
     dateLost: row.dateLost,
     status: row.status,
     createdAt: row.createdAt,
+    handover: handoverFrom(row.recoveries[0]),
   }));
 
   const foundItems: FoundItemView[] = foundRows.map((row) => ({
@@ -103,6 +119,7 @@ export default async function LostFoundPage({
     status: row.status,
     createdAt: row.createdAt,
     finderName: row.user.name,
+    handover: handoverFrom(row.recoveries[0]),
   }));
 
   const posted = search.posted === "1";
@@ -235,6 +252,36 @@ export default async function LostFoundPage({
                         <span>Finder: {item.finderName}</span>
                         <span className="font-mono text-[11px]">{formatDate(item.dateFound)}</span>
                       </div>
+                      {item.status === "RETURNED" ? (
+                        <div className="mt-3 border-t border-line/70 pt-3">
+                          <dl className="grid gap-x-4 gap-y-1 text-[12px] text-ink-soft sm:grid-cols-2">
+                            <div>
+                              <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                                Department:
+                              </dt>{" "}
+                              <dd className="inline">{item.handover?.departmentName ?? "Not specified"}</dd>
+                            </div>
+                            <div>
+                              <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                                Handover date:
+                              </dt>{" "}
+                              <dd className="inline">
+                                {item.handover ? formatDate(item.handover.returnedAt) : "Not specified"}
+                              </dd>
+                            </div>
+                          </dl>
+                        </div>
+                      ) : (
+                        <div className="mt-3 border-t border-line/70 pt-3">
+                          <Link
+                            href={`/lost-found/found-reports/${item.id}/handover`}
+                            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-forest px-4 text-[12px] font-semibold text-paper transition-colors duration-150 hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                            Confirm Handover
+                          </Link>
+                        </div>
+                      )}
                     </div>
                   </article>
                 );

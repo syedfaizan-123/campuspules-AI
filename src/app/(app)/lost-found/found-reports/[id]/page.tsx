@@ -1,19 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ArrowLeft, CalendarDays, MapPin, PackageSearch, UserRound } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  CheckCircle2,
+  MapPin,
+  PackageSearch,
+  UserRound,
+} from "lucide-react";
 
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
-import { foundItemImageSrc, itemCategoryLabel } from "@/lib/lost-found";
+import { foundItemImageSrc, itemCategoryLabel, itemStatusLabel } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-
-function itemStatusLabel(status: string) {
-  const words = status.toLowerCase().replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -28,11 +30,14 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 
 export default async function FoundItemReportPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const user = await requireUser();
   const { id } = await params;
+  const search = await searchParams;
 
   const item = await prisma.foundItem.findUnique({
     where: { id },
@@ -52,9 +57,15 @@ export default async function FoundItemReportPage({
       status: true,
       createdAt: true,
       user: { select: { name: true } },
+      recoveries: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { recoveredAt: true, departmentName: true },
+      },
     },
   });
   if (!item) notFound();
+  const handover = item.recoveries[0] ?? null;
 
   const matches = await prisma.itemMatch.findMany({
     where: { foundItemId: id, lostItem: { userId: user.id } },
@@ -78,12 +89,95 @@ export default async function FoundItemReportPage({
         Back to lost &amp; found
       </Link>
 
+      {search.handover === "1" ? (
+        <div
+          role="status"
+          className="cp-rise flex items-start gap-3 border border-forest/30 bg-sage/40 px-4 py-3"
+        >
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
+          <div>
+            <p className="text-[13px] font-semibold text-forest">Handover confirmed</p>
+            <p className="mt-0.5 text-[12px] text-ink-soft">
+              The item has been marked as returned to its owner.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       <PageHeading
         eyebrow="Lost & found · Found report"
         title={item.name}
         description="Someone reported finding this item. Please review the details and verify whether it belongs to you before claiming it."
         aside={<Badge tone={statusTone(item.status)}>{itemStatusLabel(item.status)}</Badge>}
       />
+
+      {user.role === "ADMIN" && item.status !== "RETURNED" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/lost-found/found-reports/${item.id}/handover`}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-forest px-5 text-[12px] font-semibold text-paper transition-colors duration-150 hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory"
+          >
+            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            Confirm Handover
+          </Link>
+        </div>
+      ) : null}
+
+      {item.status === "RETURNED" || handover ? (
+        <section
+          aria-labelledby="handover-summary"
+          className="border border-line bg-paper p-4 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-moss">
+                Handover
+              </p>
+              <h2
+                id="handover-summary"
+                className="mt-1 text-[16px] font-semibold tracking-tight text-forest"
+              >
+                Returned to owner
+              </h2>
+            </div>
+            <Badge tone="success">RETURNED TO OWNER</Badge>
+          </div>
+          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-[13px] sm:grid-cols-2">
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Item name
+              </dt>
+              <dd className="mt-1 text-forest">{item.name}</dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Item category
+              </dt>
+              <dd className="mt-1 text-forest">{itemCategoryLabel(item.category)}</dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Department
+              </dt>
+              <dd className="mt-1 text-forest">{handover?.departmentName ?? "Not specified"}</dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Handover date
+              </dt>
+              <dd className="mt-1 text-forest">
+                {handover ? formatDate(handover.recoveredAt) : "Not specified"}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Status
+              </dt>
+              <dd className="mt-1 font-semibold text-forest">RETURNED TO OWNER</dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
 
       <section
         aria-label="Found item details"

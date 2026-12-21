@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import type { ItemCategory } from "@prisma/client";
+import { Prisma, type ItemCategory } from "@prisma/client";
 
+import { formatDateTime } from "@/lib/format";
 import { foundItemReportHref, ITEM_CATEGORIES } from "@/lib/lost-found";
 import { MATCH_THRESHOLD, scoreLostFoundMatch, type MatchSide } from "@/lib/lost-found-matching";
 import { notify } from "@/lib/notifications";
@@ -57,6 +58,13 @@ function parseDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime()) || todayIso(date) !== value) return null;
+  return date;
+}
+
+function parseDateTime(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
   return date;
 }
 
@@ -292,6 +300,130 @@ export async function updateLostItemPhoneAction(
 
   revalidatePath("/lost-found");
   return { success: "Phone number updated. Finders can now contact you directly." };
+}
+
+class HandoverError extends Error {}
+
+const handoverSchema = z.object({
+  foundItemId: z.string().trim().min(1, "Found item not found."),
+  lostItemId: z.string().trim().min(1, "Choose the owner's lost report."),
+  departmentName: z
+    .string()
+    .trim()
+    .min(2, "Add the owner's department.")
+    .max(120, "Keep the department name under 120 characters."),
+  handoverAt: z
+    .string()
+    .trim()
+    .refine((value) => parseDateTime(value) !== null, "Choose a valid handover date and time."),
+  remarks: optionalText(500),
+  physicalReturnConfirmed: z.literal("yes", {
+    error: "Confirm that the physical item has actually been returned.",
+  }),
+});
+
+export async function confirmHandoverAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getSession();
+  if (!user) return fail("Your session expired. Sign in again.");
+  if (user.role !== "ADMIN") return fail("Only an administrator can confirm a handover.");
+
+  const parsed = handoverSchema.safeParse({
+    foundItemId: text(formData, "foundItemId"),
+    lostItemId: text(formData, "lostItemId"),
+    departmentName: text(formData, "departmentName"),
+    handoverAt: text(formData, "handoverAt"),
+    remarks: text(formData, "remarks"),
+    physicalReturnConfirmed: text(formData, "physicalReturnConfirmed"),
+  });
+  if (!parsed.success) return fieldErrors(parsed.error);
+  const input = parsed.data;
+  const handoverAt = parseDateTime(input.handoverAt);
+  if (!handoverAt) return fail("Choose a valid handover date and time.");
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const found = await tx.foundItem.findUnique({
+        where: { id: input.foundItemId },
+        select: { id: true, name: true, status: true },
+      });
+      if (!found) throw new HandoverError("Found item not found.");
+      if (found.status === "RETURNED") {
+        throw new HandoverError("This item has already been returned to its owner.");
+      }
+
+      const lost = await tx.lostItem.findUnique({
+        where: { id: input.lostItemId },
+        select: { id: true, name: true, status: true, userId: true },
+      });
+      if (!lost) throw new HandoverError("The selected lost report was not found.");
+      if (lost.status === "RETURNED") {
+        throw new HandoverError("This lost report has already been marked as returned.");
+      }
+
+      const match = await tx.itemMatch.findUnique({
+        where: {
+          lostItemId_foundItemId: { lostItemId: lost.id, foundItemId: found.id },
+        },
+        select: { id: true },
+      });
+      if (!match) {
+        throw new HandoverError("Choose a lost report linked to this found item.");
+      }
+
+      const existing = await tx.itemRecovery.findFirst({
+        where: {
+          OR: [{ foundItemId: found.id }, { lostItemId: lost.id }],
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new HandoverError("A handover has already been confirmed for this item.");
+      }
+
+      await tx.itemRecovery.create({
+        data: {
+          lostItemId: lost.id,
+          foundItemId: found.id,
+          returnedToUserId: lost.userId,
+          confirmedById: user.id,
+          recoveredAt: handoverAt,
+          departmentName: input.departmentName,
+          note: input.remarks || null,
+        },
+      });
+
+      await tx.lostItem.update({
+        where: { id: lost.id },
+        data: { status: "RETURNED" },
+      });
+      await tx.foundItem.update({
+        where: { id: found.id },
+        data: { status: "RETURNED" },
+      });
+
+      await notify(tx, [lost.userId], {
+        type: "ITEM_RETURNED",
+        title: `Item returned to owner: ${found.name}`,
+        body: `The administrator confirmed that ${found.name} was handed over to its owner on ${formatDateTime(handoverAt)}.`,
+        link: foundItemReportHref(found.id),
+      });
+    });
+  } catch (error) {
+    if (error instanceof HandoverError) return fail(error.message);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return fail("A handover has already been confirmed for this item.");
+    }
+    console.error("confirmHandoverAction failed", error);
+    return fail("The handover could not be confirmed. Please try again.");
+  }
+
+  revalidatePath("/lost-found");
+  revalidatePath(`/lost-found/found-reports/${input.foundItemId}`);
+  revalidatePath("/notifications");
+  redirect(`/lost-found/found-reports/${input.foundItemId}?handover=1`);
 }
 
 const foundSchema = z.object({

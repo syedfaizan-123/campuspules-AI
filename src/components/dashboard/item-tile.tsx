@@ -17,6 +17,7 @@ import { LostItemPhoneForm } from "@/components/lost-found/lost-item-phone-form"
 import { formatDate } from "@/lib/format";
 import {
   itemCategoryLabel,
+  itemStatusLabel,
   lostItemImageSrc,
   phoneHref,
   type LostItemView,
@@ -31,11 +32,6 @@ const visual: Record<string, { icon: typeof Package; wash: string; iconTone: str
   BOOK: { icon: BookOpen, wash: "bg-sage/60", iconTone: "text-forest/80" },
   CLOTHING: { icon: Shirt, wash: "bg-pulse/40", iconTone: "text-forest/80" },
 };
-
-function itemStatusLabel(status: string) {
-  const words = status.toLowerCase().replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 const actionClass =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-line bg-paper px-4 text-[12px] font-semibold text-forest transition-colors duration-150 hover:bg-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-ivory";
@@ -93,6 +89,48 @@ export function ItemTile({
           {item.brand ? <span>Brand: {item.brand}</span> : null}
           <span className="font-mono text-[11px]">{formatDate(item.dateLost)}</span>
         </div>
+
+        {item.status === "RETURNED" ? (
+          <div className="mt-3 border-t border-line/70 pt-3">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+              Handover confirmed
+            </p>
+            <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[12px] text-ink-soft sm:grid-cols-2">
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Item name:
+                </dt>{" "}
+                <dd className="inline">{item.name}</dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Category:
+                </dt>{" "}
+                <dd className="inline">{itemCategoryLabel(item.category)}</dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Department:
+                </dt>{" "}
+                <dd className="inline">{item.handover?.departmentName ?? "Not specified"}</dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Handover date:
+                </dt>{" "}
+                <dd className="inline">
+                  {item.handover ? formatDate(item.handover.returnedAt) : "Not specified"}
+                </dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Status:
+                </dt>{" "}
+                <dd className="inline font-semibold text-forest">RETURNED TO OWNER</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
           {item.ownerPhone ? (

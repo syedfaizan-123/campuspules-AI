@@ -22,6 +22,11 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
   OTHER: "Other",
 };
 
+export type HandoverSummary = {
+  returnedAt: Date;
+  departmentName: string | null;
+};
+
 export type LostItemView = {
   id: string;
   ownerId: string;
@@ -37,6 +42,7 @@ export type LostItemView = {
   dateLost: Date;
   status: string;
   createdAt: Date;
+  handover: HandoverSummary | null;
 };
 
 export type FoundItemView = {
@@ -53,7 +59,14 @@ export type FoundItemView = {
   status: string;
   createdAt: Date;
   finderName: string;
+  handover: HandoverSummary | null;
 };
+
+export function itemStatusLabel(status: string) {
+  if (status === "RETURNED") return "RETURNED TO OWNER";
+  const words = status.toLowerCase().replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export function foundItemReportHref(foundItemId: string) {
   return `/lost-found/found-reports/${foundItemId}`;
