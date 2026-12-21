@@ -146,7 +146,7 @@ export function ItemTile({
           ) : (
             <span className="mr-1 text-[12px] text-ink-soft">Owner phone not provided</span>
           )}
-          {!isAdmin ? (
+          {!isAdmin && item.status !== "RETURNED" ? (
             <Link href={`/lost-found/found?lostItemId=${item.id}`} className={actionClass}>
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
               Report to admin
