@@ -22,10 +22,12 @@ export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
   OTHER: "Other",
 };
 
-export type HandoverSummary = {
-  returnedAt: Date;
+export type HandoverDetail = {
+  ownerName: string;
   departmentName: string | null;
-  returnedToUserId: string;
+  handoverAt: Date;
+  adminName: string;
+  remarks: string | null;
 };
 
 export type LostItemView = {
@@ -43,7 +45,7 @@ export type LostItemView = {
   dateLost: Date;
   status: string;
   createdAt: Date;
-  handover: HandoverSummary | null;
+  handover: HandoverDetail | null;
 };
 
 export type FoundItemView = {
@@ -60,7 +62,7 @@ export type FoundItemView = {
   status: string;
   createdAt: Date;
   finderName: string;
-  handover: HandoverSummary | null;
+  handover: HandoverDetail | null;
 };
 
 export function itemStatusLabel(status: string) {

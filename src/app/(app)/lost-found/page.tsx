@@ -4,31 +4,17 @@ import { CheckCircle2, CirclePlus, PackageSearch } from "lucide-react";
 import { LostFoundBrowser } from "@/components/dashboard/lost-found-browser";
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { Badge, statusTone } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { handoverDetailFor } from "@/lib/handover";
 import {
   foundItemImageSrc,
   itemCategoryLabel,
   itemStatusLabel,
   type FoundItemView,
-  type HandoverSummary,
   type LostItemView,
 } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-
-function handoverFrom(
-  recovery:
-    | { recoveredAt: Date; departmentName: string | null; returnedToUserId: string }
-    | undefined,
-): HandoverSummary | null {
-  return recovery
-    ? {
-        returnedAt: recovery.recoveredAt,
-        departmentName: recovery.departmentName,
-        returnedToUserId: recovery.returnedToUserId,
-      }
-    : null;
-}
 
 export default async function LostFoundPage({
   searchParams,
@@ -61,7 +47,9 @@ export default async function LostFoundPage({
         recoveries: {
           orderBy: { createdAt: "desc" },
           take: 1,
-          select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
+          select: {
+            id: true,
+          },
         },
       },
     }),
@@ -86,31 +74,62 @@ export default async function LostFoundPage({
             recoveries: {
               orderBy: { createdAt: "desc" },
               take: 1,
-              select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
+              select: {
+                recoveredAt: true,
+                departmentName: true,
+                note: true,
+                returnedToUserId: true,
+                returnedToUser: { select: { name: true } },
+                confirmedBy: { select: { name: true } },
+              },
             },
           },
         })
       : Promise.resolve([]),
   ]);
 
-  const items: LostItemView[] = rows.map((row) => ({
-    id: row.id,
-    ownerId: row.userId,
-    name: row.name,
-    category: row.category,
-    description: row.description,
-    color: row.color,
-    brand: row.brand,
-    imageUrl: row.imageUrl,
-    lastSeenLocation: row.lastSeenLocation,
-    ownerName: row.ownerName ?? row.user.name,
-    ownerPhone: row.status === "RETURNED" ? null : row.ownerPhone,
-    dateLost: row.dateLost,
-    status: row.status,
-    createdAt: row.createdAt,
-    handover:
-      isAdmin || row.userId === user.id ? handoverFrom(row.recoveries[0]) : null,
-  }));
+  const handoverIds = rows
+    .filter((row) => isAdmin || row.userId === user.id)
+    .map((row) => row.recoveries[0]?.id)
+    .filter((id): id is string => Boolean(id));
+  const handoverRecords = handoverIds.length
+    ? await prisma.itemRecovery.findMany({
+        where: { id: { in: handoverIds } },
+        select: {
+          id: true,
+          recoveredAt: true,
+          departmentName: true,
+          note: true,
+          returnedToUserId: true,
+          returnedToUser: { select: { name: true } },
+          confirmedBy: { select: { name: true } },
+        },
+      })
+    : [];
+  const handoversById = new Map(handoverRecords.map((record) => [record.id, record]));
+
+  const items: LostItemView[] = rows.map((row) => {
+    const recovery = row.recoveries[0];
+    return {
+      id: row.id,
+      ownerId: row.userId,
+      name: row.name,
+      category: row.category,
+      description: row.description,
+      color: row.color,
+      brand: row.brand,
+      imageUrl: row.imageUrl,
+      lastSeenLocation: row.lastSeenLocation,
+      ownerName: row.ownerName ?? row.user.name,
+      ownerPhone: row.status === "RETURNED" ? null : row.ownerPhone,
+      dateLost: row.dateLost,
+      status: row.status,
+      createdAt: row.createdAt,
+      handover: recovery
+        ? handoverDetailFor(user, handoversById.get(recovery.id))
+        : null,
+    };
+  });
 
   const foundItems: FoundItemView[] = foundRows.map((row) => ({
     id: row.id,
@@ -126,7 +145,7 @@ export default async function LostFoundPage({
     status: row.status,
     createdAt: row.createdAt,
     finderName: row.user.name,
-    handover: handoverFrom(row.recoveries[0]),
+    handover: handoverDetailFor(user, row.recoveries[0]),
   }));
 
   const posted = search.posted === "1";
@@ -261,7 +280,16 @@ export default async function LostFoundPage({
                       </div>
                       {item.status === "RETURNED" ? (
                         <div className="mt-3 border-t border-line/70 pt-3">
-                          <dl className="grid gap-x-4 gap-y-1 text-[12px] text-ink-soft sm:grid-cols-2">
+                          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                            Handover confirmed
+                          </p>
+                          <dl className="mt-2 grid gap-x-4 gap-y-1 text-[12px] text-ink-soft sm:grid-cols-2">
+                            <div>
+                              <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                                Owner:
+                              </dt>{" "}
+                              <dd className="inline">{item.handover?.ownerName ?? "Not specified"}</dd>
+                            </div>
                             <div>
                               <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
                                 Department:
@@ -270,10 +298,24 @@ export default async function LostFoundPage({
                             </div>
                             <div>
                               <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                                Handover date:
+                                Handover date and time:
                               </dt>{" "}
                               <dd className="inline">
-                                {item.handover ? formatDate(item.handover.returnedAt) : "Not specified"}
+                                {item.handover ? formatDateTime(item.handover.handoverAt) : "Not specified"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                                Confirmed by:
+                              </dt>{" "}
+                              <dd className="inline">{item.handover?.adminName ?? "Not specified"}</dd>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                                Remarks:
+                              </dt>{" "}
+                              <dd className="inline whitespace-pre-line">
+                                {item.handover?.remarks || "No remarks"}
                               </dd>
                             </div>
                           </dl>

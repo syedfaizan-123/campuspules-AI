@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import type { Prisma } from "@prisma/client";
 import {
   ArrowLeft,
   CalendarDays,
@@ -12,7 +13,8 @@ import {
 
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { Badge, statusTone } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { handoverDetailFor } from "@/lib/handover";
 import { foundItemImageSrc, itemCategoryLabel, itemStatusLabel } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
@@ -57,17 +59,28 @@ export default async function FoundItemReportPage({
       status: true,
       createdAt: true,
       user: { select: { name: true } },
-      recoveries: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { recoveredAt: true, departmentName: true, returnedToUserId: true },
-      },
     },
   });
   if (!item) notFound();
-  const handover = item.recoveries[0] ?? null;
-  const canViewHandover =
-    user.role === "ADMIN" || handover?.returnedToUserId === user.id;
+
+  const handoverSelect = {
+    recoveredAt: true,
+    departmentName: true,
+    note: true,
+    returnedToUserId: true,
+    returnedToUser: { select: { name: true } },
+    confirmedBy: { select: { name: true } },
+  } satisfies Prisma.ItemRecoverySelect;
+  const handover = await prisma.itemRecovery.findFirst({
+    where: {
+      foundItemId: id,
+      ...(user.role === "ADMIN" ? {} : { returnedToUserId: user.id }),
+    },
+    orderBy: { createdAt: "desc" },
+    select: handoverSelect,
+  });
+  const showHandover = user.role === "ADMIN" || Boolean(handover);
+  const handoverDetail = handoverDetailFor(user, handover);
 
   const matches = await prisma.itemMatch.findMany({
     where: { foundItemId: id, lostItem: { userId: user.id } },
@@ -91,7 +104,7 @@ export default async function FoundItemReportPage({
         Back to lost &amp; found
       </Link>
 
-      {search.handover === "1" && canViewHandover ? (
+      {search.handover === "1" && showHandover ? (
         <div
           role="status"
           className="cp-rise flex items-start gap-3 border border-forest/30 bg-sage/40 px-4 py-3"
@@ -125,7 +138,7 @@ export default async function FoundItemReportPage({
         </div>
       ) : null}
 
-      {(item.status === "RETURNED" || handover) && canViewHandover ? (
+      {(item.status === "RETURNED" || handover) && showHandover ? (
         <section
           aria-labelledby="handover-summary"
           className="border border-line bg-paper p-4 sm:p-6"
@@ -159,16 +172,38 @@ export default async function FoundItemReportPage({
             </div>
             <div>
               <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Department
+                Owner name
               </dt>
-              <dd className="mt-1 text-forest">{handover?.departmentName ?? "Not specified"}</dd>
+              <dd className="mt-1 text-forest">{handoverDetail?.ownerName ?? "Not specified"}</dd>
             </div>
             <div>
               <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Handover date
+                Department
               </dt>
               <dd className="mt-1 text-forest">
-                {handover ? formatDate(handover.recoveredAt) : "Not specified"}
+                {handoverDetail?.departmentName ?? "Not specified"}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Handover date and time
+              </dt>
+              <dd className="mt-1 text-forest">
+                {handoverDetail ? formatDateTime(handoverDetail.handoverAt) : "Not specified"}
+              </dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Confirmed by
+              </dt>
+              <dd className="mt-1 text-forest">{handoverDetail?.adminName ?? "Not specified"}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                Remarks
+              </dt>
+              <dd className="mt-1 whitespace-pre-line text-forest">
+                {handoverDetail?.remarks || "No remarks"}
               </dd>
             </div>
             <div>

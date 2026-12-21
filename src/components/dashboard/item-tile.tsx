@@ -14,7 +14,7 @@ import {
 
 import { Badge, statusTone } from "@/components/ui/badge";
 import { LostItemPhoneForm } from "@/components/lost-found/lost-item-phone-form";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import {
   itemCategoryLabel,
   itemStatusLabel,
@@ -90,7 +90,7 @@ export function ItemTile({
           <span className="font-mono text-[11px]">{formatDate(item.dateLost)}</span>
         </div>
 
-        {item.status === "RETURNED" && (isAdmin || isOwner) ? (
+        {item.status === "RETURNED" && item.handover ? (
           <div className="mt-3 border-t border-line/70 pt-3">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
               Handover confirmed
@@ -110,16 +110,34 @@ export function ItemTile({
               </div>
               <div>
                 <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Department:
+                  Owner:
                 </dt>{" "}
-                <dd className="inline">{item.handover?.departmentName ?? "Not specified"}</dd>
+                <dd className="inline">{item.handover.ownerName}</dd>
               </div>
               <div>
                 <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Handover date:
+                  Department:
                 </dt>{" "}
-                <dd className="inline">
-                  {item.handover ? formatDate(item.handover.returnedAt) : "Not specified"}
+                <dd className="inline">{item.handover.departmentName ?? "Not specified"}</dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Handover date and time:
+                </dt>{" "}
+                <dd className="inline">{formatDateTime(item.handover.handoverAt)}</dd>
+              </div>
+              <div>
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Confirmed by:
+                </dt>{" "}
+                <dd className="inline">{item.handover.adminName}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                  Remarks:
+                </dt>{" "}
+                <dd className="inline whitespace-pre-line">
+                  {item.handover.remarks || "No remarks"}
                 </dd>
               </div>
               <div>
