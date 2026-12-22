@@ -303,7 +303,82 @@ export async function updateLostItemPhoneAction(
 }
 
 class HandoverError extends Error {}
+class DirectReturnError extends Error {}
 class FoundReportError extends Error {}
+
+const directReceiptSchema = z.object({
+  lostItemId: z.string().trim().min(1, "Lost item not found."),
+  receiptConfirmed: z.literal("yes", {
+    error: "Confirm that you have received the item.",
+  }),
+});
+
+export async function confirmOwnerReceiptAction(
+  _state: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await getSession();
+  if (!user) return fail("Your session expired. Sign in again.");
+
+  const parsed = directReceiptSchema.safeParse({
+    lostItemId: text(formData, "lostItemId"),
+    receiptConfirmed: text(formData, "receiptConfirmed"),
+  });
+  if (!parsed.success) return fieldErrors(parsed.error);
+  const input = parsed.data;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const lost = await tx.lostItem.findUnique({
+        where: { id: input.lostItemId },
+        select: { id: true, status: true, userId: true },
+      });
+      if (!lost) throw new DirectReturnError("Lost item not found.");
+      if (lost.userId !== user.id) {
+        throw new DirectReturnError("Only the owner of this lost item can confirm receipt.");
+      }
+      if (lost.status === "RETURNED") {
+        throw new DirectReturnError("This item has already been returned to its owner.");
+      }
+
+      const existing = await tx.itemRecovery.findFirst({
+        where: { lostItemId: lost.id },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new DirectReturnError("This item has already been marked as returned.");
+      }
+
+      await tx.itemRecovery.create({
+        data: {
+          lostItemId: lost.id,
+          foundItemId: null,
+          returnedToUserId: lost.userId,
+          confirmedById: user.id,
+          returnMethod: "OWNER_CONFIRMATION",
+          recoveredAt: new Date(),
+          departmentName: null,
+          note: null,
+        },
+      });
+
+      await tx.lostItem.update({
+        where: { id: lost.id },
+        data: { status: "RETURNED" },
+      });
+    });
+  } catch (error) {
+    if (error instanceof DirectReturnError) return fail(error.message);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return fail("This item has already been marked as returned.");
+    }
+    console.error("confirmOwnerReceiptAction failed", error);
+    return fail("Your receipt could not be confirmed. Please try again.");
+  }
+
+  revalidatePath("/lost-found");
+  return { success: "Receipt confirmed. The item is now marked as returned to owner." };
+}
 
 const handoverSchema = z.object({
   foundItemId: z.string().trim().min(1, "Found item not found."),
@@ -390,6 +465,7 @@ export async function confirmHandoverAction(
           foundItemId: found.id,
           returnedToUserId: lost.userId,
           confirmedById: user.id,
+          returnMethod: "ADMIN_HANDOVER",
           recoveredAt: handoverAt,
           departmentName: input.departmentName,
           note: input.remarks || null,

@@ -1,13 +1,16 @@
 import "server-only";
 
-import type { HandoverDetail } from "@/lib/lost-found";
+import type { ReturnMethod } from "@prisma/client";
 
-export type HandoverViewer = {
+import type { ReturnDetail } from "@/lib/lost-found";
+
+export type ReturnViewer = {
   id: string;
   role: string;
 };
 
-export type HandoverRecoveryRecord = {
+export type ReturnRecoveryRecord = {
+  returnMethod: ReturnMethod;
   recoveredAt: Date;
   departmentName: string | null;
   note: string | null;
@@ -16,20 +19,30 @@ export type HandoverRecoveryRecord = {
   confirmedBy: { name: string };
 };
 
-export function canViewHandover(
-  viewer: HandoverViewer,
+export function canViewReturn(
+  viewer: ReturnViewer,
   recovery: { returnedToUserId: string } | null | undefined,
 ) {
   if (viewer.role === "ADMIN") return true;
   return Boolean(recovery && recovery.returnedToUserId === viewer.id);
 }
 
-export function handoverDetailFor(
-  viewer: HandoverViewer,
-  recovery: HandoverRecoveryRecord | null | undefined,
-): HandoverDetail | null {
-  if (!recovery || !canViewHandover(viewer, recovery)) return null;
+export function returnDetailFor(
+  viewer: ReturnViewer,
+  recovery: ReturnRecoveryRecord | null | undefined,
+): ReturnDetail | null {
+  if (!recovery || !canViewReturn(viewer, recovery)) return null;
+
+  if (recovery.returnMethod === "OWNER_CONFIRMATION") {
+    return {
+      method: "OWNER_CONFIRMATION",
+      ownerName: recovery.returnedToUser.name,
+      confirmedAt: recovery.recoveredAt,
+    };
+  }
+
   return {
+    method: "ADMIN_HANDOVER",
     ownerName: recovery.returnedToUser.name,
     departmentName: recovery.departmentName,
     handoverAt: recovery.recoveredAt,

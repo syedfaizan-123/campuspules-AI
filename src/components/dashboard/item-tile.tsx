@@ -14,6 +14,7 @@ import {
 
 import { Badge, statusTone } from "@/components/ui/badge";
 import { LostItemPhoneForm } from "@/components/lost-found/lost-item-phone-form";
+import { OwnerReceiptConfirmation } from "@/components/lost-found/owner-receipt-confirmation";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
   itemCategoryLabel,
@@ -90,63 +91,108 @@ export function ItemTile({
           <span className="font-mono text-[11px]">{formatDate(item.dateLost)}</span>
         </div>
 
-        {item.status === "RETURNED" && item.handover ? (
+        {item.status === "RETURNED" && item.returnDetail ? (
           <div className="mt-3 border-t border-line/70 pt-3">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-              Handover confirmed
-            </p>
-            <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[12px] text-ink-soft sm:grid-cols-2">
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Item name:
-                </dt>{" "}
-                <dd className="inline">{item.name}</dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Category:
-                </dt>{" "}
-                <dd className="inline">{itemCategoryLabel(item.category)}</dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Owner:
-                </dt>{" "}
-                <dd className="inline">{item.handover.ownerName}</dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Department:
-                </dt>{" "}
-                <dd className="inline">{item.handover.departmentName ?? "Not specified"}</dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Handover date and time:
-                </dt>{" "}
-                <dd className="inline">{formatDateTime(item.handover.handoverAt)}</dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Confirmed by:
-                </dt>{" "}
-                <dd className="inline">{item.handover.adminName}</dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Remarks:
-                </dt>{" "}
-                <dd className="inline whitespace-pre-line">
-                  {item.handover.remarks || "No remarks"}
-                </dd>
-              </div>
-              <div>
-                <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
-                  Status:
-                </dt>{" "}
-                <dd className="inline font-semibold text-forest">RETURNED TO OWNER</dd>
-              </div>
-            </dl>
+            {item.returnDetail.method === "ADMIN_HANDOVER" ? (
+              <>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Handover confirmed
+                </p>
+                <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[12px] text-ink-soft sm:grid-cols-2">
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Item name:
+                    </dt>{" "}
+                    <dd className="inline">{item.name}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Category:
+                    </dt>{" "}
+                    <dd className="inline">{itemCategoryLabel(item.category)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Owner:
+                    </dt>{" "}
+                    <dd className="inline">{item.returnDetail.ownerName}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Department:
+                    </dt>{" "}
+                    <dd className="inline">{item.returnDetail.departmentName ?? "Not specified"}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Handover date and time:
+                    </dt>{" "}
+                    <dd className="inline">{formatDateTime(item.returnDetail.handoverAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Confirmed by:
+                    </dt>{" "}
+                    <dd className="inline">{item.returnDetail.adminName}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Remarks:
+                    </dt>{" "}
+                    <dd className="inline whitespace-pre-line">
+                      {item.returnDetail.remarks || "No remarks"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Status:
+                    </dt>{" "}
+                    <dd className="inline font-semibold text-forest">RETURNED TO OWNER</dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Owner confirmed receipt
+                </p>
+                <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-[12px] text-ink-soft sm:grid-cols-2">
+                  {isAdmin ? (
+                    <div>
+                      <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                        Owner:
+                      </dt>{" "}
+                      <dd className="inline">{item.returnDetail.ownerName}</dd>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Return method:
+                    </dt>{" "}
+                    <dd className="inline">Direct return (confirmed by owner)</dd>
+                  </div>
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Confirmed on:
+                    </dt>{" "}
+                    <dd className="inline">{formatDateTime(item.returnDetail.confirmedAt)}</dd>
+                  </div>
+                  {isOwner && !isAdmin ? (
+                    <div className="sm:col-span-2">
+                      <p className="text-[12px] leading-relaxed text-ink-soft">
+                        You confirmed that you received this item directly.
+                      </p>
+                    </div>
+                  ) : null}
+                  <div>
+                    <dt className="inline font-mono text-[10px] uppercase tracking-[0.1em] text-moss">
+                      Status:
+                    </dt>{" "}
+                    <dd className="inline font-semibold text-forest">RETURNED TO OWNER</dd>
+                  </div>
+                </dl>
+              </>
+            )}
           </div>
         ) : null}
 
@@ -172,6 +218,9 @@ export function ItemTile({
               </Link>
             ) : null}
           </div>
+        ) : null}
+        {item.status !== "RETURNED" && isOwner && !item.returnDetail ? (
+          <OwnerReceiptConfirmation itemId={item.id} />
         ) : null}
         {item.status !== "RETURNED" && isOwner ? (
           <LostItemPhoneForm itemId={item.id} currentPhone={item.ownerPhone} />

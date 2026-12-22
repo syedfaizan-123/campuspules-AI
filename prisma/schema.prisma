@@ -93,6 +93,11 @@ enum ClaimStatus {
   REJECTED
 }
 
+enum ReturnMethod {
+  ADMIN_HANDOVER
+  OWNER_CONFIRMATION
+}
+
 enum NotificationType {
   ISSUE_REPORTED
   ISSUE_ASSIGNED
@@ -387,21 +392,22 @@ model ItemClaim {
 }
 
 model ItemRecovery {
-  id               String     @id @default(cuid())
-  lostItemId       String?
-  lostItem         LostItem?  @relation(fields: [lostItemId], references: [id])
+  id               String       @id @default(cuid())
+  lostItemId       String?      @unique
+  lostItem         LostItem?    @relation(fields: [lostItemId], references: [id])
   foundItemId      String?
-  foundItem        FoundItem? @relation(fields: [foundItemId], references: [id])
+  foundItem        FoundItem?   @relation(fields: [foundItemId], references: [id])
   claimId          String?
-  claim            ItemClaim? @relation(fields: [claimId], references: [id])
+  claim            ItemClaim?   @relation(fields: [claimId], references: [id])
   returnedToUserId String
-  returnedToUser   User       @relation("RecoveryReturnedTo", fields: [returnedToUserId], references: [id])
+  returnedToUser   User         @relation("RecoveryReturnedTo", fields: [returnedToUserId], references: [id])
   confirmedById    String
-  confirmedBy      User       @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
-  recoveredAt      DateTime   @default(now())
+  confirmedBy      User         @relation("RecoveryConfirmedBy", fields: [confirmedById], references: [id])
+  returnMethod     ReturnMethod @default(ADMIN_HANDOVER)
+  recoveredAt      DateTime     @default(now())
   departmentName   String?
   note             String?
-  createdAt        DateTime   @default(now())
+  createdAt        DateTime     @default(now())
 
   @@unique([foundItemId, lostItemId])
 }

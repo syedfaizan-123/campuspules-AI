@@ -14,7 +14,7 @@ import {
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { Badge, statusTone } from "@/components/ui/badge";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { handoverDetailFor } from "@/lib/handover";
+import { returnDetailFor } from "@/lib/handover";
 import { foundItemImageSrc, itemCategoryLabel, itemStatusLabel } from "@/lib/lost-found";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
@@ -63,7 +63,8 @@ export default async function FoundItemReportPage({
   });
   if (!item) notFound();
 
-  const handoverSelect = {
+  const recoverySelect = {
+    returnMethod: true,
     recoveredAt: true,
     departmentName: true,
     note: true,
@@ -71,16 +72,18 @@ export default async function FoundItemReportPage({
     returnedToUser: { select: { name: true } },
     confirmedBy: { select: { name: true } },
   } satisfies Prisma.ItemRecoverySelect;
-  const handover = await prisma.itemRecovery.findFirst({
+  const recovery = await prisma.itemRecovery.findFirst({
     where: {
       foundItemId: id,
       ...(user.role === "ADMIN" ? {} : { returnedToUserId: user.id }),
     },
     orderBy: { createdAt: "desc" },
-    select: handoverSelect,
+    select: recoverySelect,
   });
-  const showHandover = user.role === "ADMIN" || Boolean(handover);
-  const handoverDetail = handoverDetailFor(user, handover);
+  const showReturn = user.role === "ADMIN" || Boolean(recovery);
+  const returnDetail = returnDetailFor(user, recovery);
+  const adminHandover = returnDetail?.method === "ADMIN_HANDOVER" ? returnDetail : null;
+  const ownerConfirmation = returnDetail?.method === "OWNER_CONFIRMATION" ? returnDetail : null;
 
   const matches = await prisma.itemMatch.findMany({
     where: { foundItemId: id, lostItem: { userId: user.id } },
@@ -104,14 +107,18 @@ export default async function FoundItemReportPage({
         Back to lost &amp; found
       </Link>
 
-      {search.handover === "1" && showHandover ? (
+      {search.handover === "1" && showReturn ? (
         <div
           role="status"
           className="cp-rise flex items-start gap-3 border border-forest/30 bg-sage/40 px-4 py-3"
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
           <div>
-            <p className="text-[13px] font-semibold text-forest">Handover confirmed</p>
+            <p className="text-[13px] font-semibold text-forest">
+              {returnDetail?.method === "OWNER_CONFIRMATION"
+                ? "Return confirmed"
+                : "Handover confirmed"}
+            </p>
             <p className="mt-0.5 text-[12px] text-ink-soft">
               The item has been marked as returned to its owner.
             </p>
@@ -138,7 +145,7 @@ export default async function FoundItemReportPage({
         </div>
       ) : null}
 
-      {(item.status === "RETURNED" || handover) && showHandover ? (
+      {(item.status === "RETURNED" || recovery) && showReturn ? (
         <section
           aria-labelledby="handover-summary"
           className="border border-line bg-paper p-4 sm:p-6"
@@ -146,73 +153,116 @@ export default async function FoundItemReportPage({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-moss">
-                Handover
+                {ownerConfirmation ? "Return" : "Handover"}
               </p>
               <h2
                 id="handover-summary"
                 className="mt-1 text-[16px] font-semibold tracking-tight text-forest"
               >
-                Returned to owner
+                {ownerConfirmation ? "Returned directly to owner" : "Returned to owner"}
               </h2>
             </div>
             <Badge tone="success">RETURNED TO OWNER</Badge>
           </div>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-[13px] sm:grid-cols-2">
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Item name
-              </dt>
-              <dd className="mt-1 text-forest">{item.name}</dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Item category
-              </dt>
-              <dd className="mt-1 text-forest">{itemCategoryLabel(item.category)}</dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Owner name
-              </dt>
-              <dd className="mt-1 text-forest">{handoverDetail?.ownerName ?? "Not specified"}</dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Department
-              </dt>
-              <dd className="mt-1 text-forest">
-                {handoverDetail?.departmentName ?? "Not specified"}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Handover date and time
-              </dt>
-              <dd className="mt-1 text-forest">
-                {handoverDetail ? formatDateTime(handoverDetail.handoverAt) : "Not specified"}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Confirmed by
-              </dt>
-              <dd className="mt-1 text-forest">{handoverDetail?.adminName ?? "Not specified"}</dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Remarks
-              </dt>
-              <dd className="mt-1 whitespace-pre-line text-forest">
-                {handoverDetail?.remarks || "No remarks"}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
-                Status
-              </dt>
-              <dd className="mt-1 font-semibold text-forest">RETURNED TO OWNER</dd>
-            </div>
-          </dl>
+          {ownerConfirmation ? (
+            <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-[13px] sm:grid-cols-2">
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Item name
+                </dt>
+                <dd className="mt-1 text-forest">{item.name}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Item category
+                </dt>
+                <dd className="mt-1 text-forest">{itemCategoryLabel(item.category)}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Owner name
+                </dt>
+                <dd className="mt-1 text-forest">{ownerConfirmation.ownerName}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Return method
+                </dt>
+                <dd className="mt-1 text-forest">Direct return (confirmed by owner)</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Confirmed on
+                </dt>
+                <dd className="mt-1 text-forest">
+                  {formatDateTime(ownerConfirmation.confirmedAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Status
+                </dt>
+                <dd className="mt-1 font-semibold text-forest">RETURNED TO OWNER</dd>
+              </div>
+            </dl>
+          ) : (
+            <dl className="mt-4 grid gap-x-6 gap-y-3 border-t border-line pt-4 text-[13px] sm:grid-cols-2">
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Item name
+                </dt>
+                <dd className="mt-1 text-forest">{item.name}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Item category
+                </dt>
+                <dd className="mt-1 text-forest">{itemCategoryLabel(item.category)}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Owner name
+                </dt>
+                <dd className="mt-1 text-forest">{adminHandover?.ownerName ?? "Not specified"}</dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Department
+                </dt>
+                <dd className="mt-1 text-forest">
+                  {adminHandover?.departmentName ?? "Not specified"}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Handover date and time
+                </dt>
+                <dd className="mt-1 text-forest">
+                  {adminHandover ? formatDateTime(adminHandover.handoverAt) : "Not specified"}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Confirmed by
+                </dt>
+                <dd className="mt-1 text-forest">{adminHandover?.adminName ?? "Not specified"}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Remarks
+                </dt>
+                <dd className="mt-1 whitespace-pre-line text-forest">
+                  {adminHandover?.remarks || "No remarks"}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-moss">
+                  Status
+                </dt>
+                <dd className="mt-1 font-semibold text-forest">RETURNED TO OWNER</dd>
+              </div>
+            </dl>
+          )}
         </section>
       ) : null}
 
