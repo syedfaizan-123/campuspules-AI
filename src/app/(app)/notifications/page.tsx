@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CircleAlert,
   ClipboardList,
+  Megaphone,
   MessageSquare,
   UserRoundCheck,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const icons: Record<string, typeof Bell> = {
   CLAIM_SUBMITTED: ClipboardList,
   CLAIM_DECIDED: CheckCircle2,
   ITEM_RETURNED: CheckCircle2,
+  CIRCULAR_PUBLISHED: Megaphone,
 };
 
 export default async function NotificationsPage() {
@@ -48,7 +50,7 @@ export default async function NotificationsPage() {
       <PageHeading
         eyebrow="Account"
         title="Notifications"
-        description="Updates about your reports, assignments and decisions. Unread items stay at the top."
+        description="Updates about your reports, assignments, decisions and new college circulars. Unread items stay at the top."
         aside={
           unread > 0 ? (
             <form action={markAllNotificationsReadAction}>
@@ -73,7 +75,7 @@ export default async function NotificationsPage() {
           id="notification-list"
           eyebrow="Inbox"
           title="Recent updates"
-          description="Open an item to see the report behind it."
+          description="Open a notification to jump to the report or circular behind it."
           aside={
             <span className="rounded-[12px] border border-line bg-paper px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-soft">
               {notifications.length} total
@@ -86,7 +88,7 @@ export default async function NotificationsPage() {
             <EmptyState
               icon={Bell}
               title="No notifications yet"
-              description="Report an issue or wait for an assignment update and it will appear here."
+              description="Report an issue or wait for an assignment update or new circular and it will appear here."
             />
           ) : (
             <ul className="divide-y divide-line">

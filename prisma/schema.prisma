@@ -110,6 +110,12 @@ enum NotificationType {
   CLAIM_SUBMITTED
   CLAIM_DECIDED
   ITEM_RETURNED
+  CIRCULAR_PUBLISHED
+}
+
+enum CircularStatus {
+  DRAFT
+  PUBLISHED
 }
 
 model Department {
@@ -153,6 +159,8 @@ model User {
   recoveriesConfirmed ItemRecovery[]          @relation("RecoveryConfirmedBy")
   notifications       Notification[]
   audits              AdminAuditLog[]
+  circularsCreated    Circular[]              @relation("CircularCreatedBy")
+  circularReads       CircularRead[]          @relation("CircularReadBy")
 
   @@index([role])
   @@index([departmentId])
@@ -265,7 +273,7 @@ model MaintenanceAssignment {
   issue                Issue            @relation(fields: [issueId], references: [id], onDelete: Cascade)
   assigneeType         AssigneeType     @default(INTERNAL)
   staffId              String?
-  staff                User?            @relation("AssignmentStaff", fields: [staffId], references: [id])
+  staff                User?            @relation("AssignmentStaff", fields: [staffId], references: [id], onDelete: Restrict)
   externalName         String?
   externalPhone        String?
   externalEmail        String?
@@ -438,4 +446,52 @@ model AdminAuditLog {
   createdAt  DateTime @default(now())
 
   @@index([actorId, createdAt])
+  @@index([entityType, entityId, createdAt])
+}
+
+model Circular {
+  id          String         @id @default(cuid())
+  title       String?
+  message     String?
+  status      CircularStatus @default(DRAFT)
+  createdById String
+  createdBy   User           @relation("CircularCreatedBy", fields: [createdById], references: [id])
+  publishedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  attachments CircularAttachment[]
+  reads       CircularRead[]
+
+  @@index([status, publishedAt])
+  @@index([createdById])
+  @@index([createdAt])
+}
+
+model CircularAttachment {
+  id         String   @id @default(cuid())
+  circularId String
+  circular   Circular @relation(fields: [circularId], references: [id], onDelete: Cascade)
+  fileName   String
+  fileUrl    String
+  fileType   String
+  fileSize   Int
+  data       Bytes
+  createdAt  DateTime @default(now())
+
+  @@index([circularId])
+}
+
+model CircularRead {
+  id         String    @id @default(cuid())
+  circularId String
+  circular   Circular  @relation(fields: [circularId], references: [id], onDelete: Cascade)
+  studentId  String
+  student    User      @relation("CircularReadBy", fields: [studentId], references: [id], onDelete: Cascade)
+  isRead     Boolean   @default(false)
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([circularId, studentId])
+  @@index([studentId, isRead])
 }

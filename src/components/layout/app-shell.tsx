@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   MapPinned,
+  Megaphone,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,17 +32,25 @@ const pageTitles: Record<string, string> = {
   "/student": "My reports",
   "/admin": "Issue queue",
   "/admin/maintenance-workers": "Maintenance workers",
+  "/admin/circulars": "Circular management",
+  "/admin/circulars/new": "New circular",
+  "/admin/circulars/history": "Circular history",
   "/staff": "Work queue",
   "/dashboard": "Workspace",
   "/profile": "My profile",
   "/map": "Campus map",
   "/lost-found": "Lost & found",
   "/report": "Report an issue",
+  "/circulars": "Circulars",
   "/notifications": "Notifications",
 };
 
 function pageTitle(pathname: string) {
   if (pathname.startsWith("/issues/")) return "Issue detail";
+  if (pathname.startsWith("/admin/circulars/")) {
+    return pathname.endsWith("/edit") ? "Edit circular" : "Circular preview";
+  }
+  if (pathname.startsWith("/circulars/")) return "Circular";
   return pageTitles[pathname] ?? "CampusPulse AI";
 }
 
@@ -49,6 +58,7 @@ const navByRole: Record<Role, { href: string; label: string; icon: typeof Compas
   STUDENT: [
     { href: "/student", label: "My reports", icon: LayoutDashboard },
     { href: "/report", label: "Report an issue", icon: CirclePlus },
+    { href: "/circulars", label: "Circulars", icon: Megaphone },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
     { href: "/lost-found", label: "Lost & found", icon: Compass },
@@ -56,6 +66,7 @@ const navByRole: Record<Role, { href: string; label: string; icon: typeof Compas
   ADMIN: [
     { href: "/admin", label: "Issue queue", icon: LayoutDashboard },
     { href: "/admin/maintenance-workers", label: "Maintenance workers", icon: Wrench },
+    { href: "/admin/circulars", label: "Circulars", icon: Megaphone },
     { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/map", label: "Campus map", icon: MapPinned },
     { href: "/lost-found", label: "Lost & found", icon: Compass },
@@ -125,7 +136,10 @@ export function AppShell({
           ) : null}
           {navByRole[user.role].map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href ||
+              (item.href === "/admin/circulars" && pathname.startsWith("/admin/circulars")) ||
+              (item.href === "/circulars" && pathname.startsWith("/circulars"));
             return (
               <Link
                 key={item.href}
