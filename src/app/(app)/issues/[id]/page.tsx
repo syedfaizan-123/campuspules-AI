@@ -247,7 +247,7 @@ export default async function IssueDetailPage({
               title="Updates"
               description={
                 user.role === "ADMIN"
-                  ? "Every transition and internal note, oldest first."
+                  ? "Every transition and admin update, oldest first."
                   : "Every public update on this report, oldest first."
               }
               aside={<Badge tone="neutral">{issue.updates.length} entries</Badge>}

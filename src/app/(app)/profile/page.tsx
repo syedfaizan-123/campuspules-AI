@@ -17,7 +17,7 @@ const roleMeta = {
     icon: ShieldCheck,
     label: "Campus operations",
     summary:
-      "Review reports, set priority, assign departments, record internal notes, and moderate the queue.",
+      "Review reports, set priority, assign departments, and moderate the queue.",
   },
   MAINTENANCE: {
     icon: Wrench,

@@ -700,37 +700,6 @@ export async function assignIssueAction(
   return { success: "Issue assigned." };
 }
 
-export async function addInternalNoteAction(
-  _state: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  const auth = await actor(["ADMIN"]);
-  if ("error" in auth) return fail(auth.error);
-  const { user } = auth;
-
-  const issueId = text(formData, "issueId");
-  const note = text(formData, "note");
-  if (!issueId) return fail("Missing report.");
-  if (note.length < 2) return { error: "Write a short note first.", fieldErrors: { note: "At least 2 characters." } };
-
-  const issue = await prisma.issue.findUnique({ where: { id: issueId }, select: { id: true } });
-  if (!issue) return fail("That report no longer exists.");
-
-  await prisma.issueUpdate.create({
-    data: {
-      issueId,
-      fromStatus: null,
-      status: null,
-      note,
-      isInternal: true,
-      actorId: user.id,
-    },
-  });
-
-  revalidateIssue(issueId);
-  return { success: "Internal note added." };
-}
-
 const staffSchema = z.object({
   issueId: z.string().min(1),
   action: z.enum(["start", "hold", "resume", "resolve"]),

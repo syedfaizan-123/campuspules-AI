@@ -5,17 +5,14 @@ import {
   CheckCircle2,
   ImagePlus,
   Loader2,
-  LockKeyhole,
   PauseCircle,
   PlayCircle,
-  Send,
   UserRoundCheck,
   XCircle,
 } from "lucide-react";
 import type { IssueCategory, IssueStatus, Priority } from "@prisma/client";
 
 import {
-  addInternalNoteAction,
   adminExternalProgressAction,
   assignIssueAction,
   decideIssueAction,
@@ -110,10 +107,6 @@ export function AdminIssueActions({
   );
   const [assignState, assignAction, assignPending] = useActionState<ActionState, FormData>(
     assignIssueAction,
-    {},
-  );
-  const [noteState, noteAction, notePending] = useActionState<ActionState, FormData>(
-    addInternalNoteAction,
     {},
   );
   const [externalState, externalAction, externalPending] = useActionState<ActionState, FormData>(
@@ -583,19 +576,6 @@ export function AdminIssueActions({
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor="triage-note" className={labelClass}>
-                Internal note (optional)
-              </label>
-              <textarea
-                id="triage-note"
-                name="note"
-                rows={2}
-                maxLength={600}
-                placeholder="Why are you changing these details?"
-                className={areaClass}
-              />
-            </div>
             <Button type="submit" size="sm" variant="secondary" disabled={fieldsPending}>
               {fieldsPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
               Save triage
@@ -604,36 +584,6 @@ export function AdminIssueActions({
           <Feedback state={fieldsState} />
         </Section>
       ) : null}
-
-      <Section title="Internal note" description="Only administrators can see these notes.">
-        <form action={noteAction} className="space-y-2">
-          <input type="hidden" name="issueId" value={issueId} />
-          <label htmlFor="internal-note" className="sr-only">
-            Internal note
-          </label>
-          <textarea
-            id="internal-note"
-            name="note"
-            rows={2}
-            maxLength={600}
-            placeholder="Add context for other administrators."
-            className={areaClass}
-          />
-          <Button type="submit" size="sm" variant="secondary" disabled={notePending}>
-            {notePending ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            ) : (
-              <Send className="h-4 w-4" aria-hidden />
-            )}
-            Add internal note
-          </Button>
-          <p className="flex items-center gap-1.5 text-[10px] text-moss">
-            <LockKeyhole className="h-3 w-3" aria-hidden />
-            Hidden from students and maintenance staff
-          </p>
-        </form>
-        <Feedback state={noteState} />
-      </Section>
     </div>
   );
 }

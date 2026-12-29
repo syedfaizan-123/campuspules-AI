@@ -234,7 +234,7 @@ export function getIssueCount(query: IssueQuery, user: SessionUser) {
 
 /**
  * Role-scoped detail lookup. Students only see their own reports, staff only
- * their current assignment, admins everything. Internal notes are removed
+ * their current assignment, admins everything. Internal updates are removed
  * before the record leaves the server for non-admin roles.
  */
 export async function getIssueForUser(issueId: string, user: SessionUser) {
